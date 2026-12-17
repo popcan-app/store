@@ -43,3 +43,7 @@ Like `services` and `browser`, this repository has its own key, and `scripts/pac
 ## 11. The smoke test on Android is run by hand, with a hook in the system app (2026-12-17)
 
 The store serves only `app.popcan.device` from the system image, so a test has to be that app. `scripts/smoke.sh` builds it from the sources of `device` with one more class and puts it into a throwaway image; the store gets no test switch. The alternative, an empty test app under that package name, would leave the phone without its home screen and network helper. CI does not run it, because it needs binder and asks Google.
+
+## 12. v0.1.0 goes out with the first push (2026-12-17)
+
+The minified app passed the [smoke test](SMOKE.md) on the device image, so the first push releases it. Nothing that needs a Google account has run yet. The device image will carry the store switched off until the owner turns it on, and what a real sign-in shows goes into a later version.
