@@ -153,7 +153,7 @@ An app:
 | `description`, `changes` | details of one package | up to 8000 and 2000 characters, may contain Google's HTML; treat as untrusted text |
 | `screenshots` | details of one package | up to 16 addresses like `icon` |
 
-All texts come from strangers. Control characters are removed, nothing else. A signature check before an install compares the APK's certificate with `certSha256`.
+All texts come from strangers. Control characters are removed, nothing else. A signature check before an install asks whether `certSha256` holds the APK's certificate or one of the certificates in its signing lineage: for an app with a rotated key Play may name only the older one.
 
 To look for updates, ask for the installed packages in batches of 50 and compare `versionCode`.
 
