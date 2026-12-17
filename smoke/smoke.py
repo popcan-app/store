@@ -240,8 +240,8 @@ def gate():
 
 def no_mode():
     check("the mode is none", result("auth.status").get("mode") == "none")
-    codes = [code("search", query=QUERY), code("details", packages=[LOOKED_UP]), code("download", package=LOOKED_UP, versionCode=1)]
-    check("without a mode every lookup is refused", codes == ["mode_required"] * 3, codes)
+    codes = [code("search", query=QUERY), code("details", packages=[LOOKED_UP]), code("reviews", package=LOOKED_UP), code("download", package=LOOKED_UP, versionCode=1)]
+    check("without a mode every lookup is refused", codes == ["mode_required"] * 4, codes)
     time.sleep(5)
     lookups = [line for line in log() if "resolv" in line and f" {uids[STORE]} " in line]
     check("without a mode nothing is sent", packets(STORE) == 0 and not lookups, lookups[:3])
@@ -256,6 +256,12 @@ def anonymous():
     check("search sends packets, so the counter works", packets(STORE) > 0)
     answer = result("details", packages=[LOOKED_UP, "com.example.missing"])
     check("details answer", [a["package"] for a in answer.get("apps", [])] == [LOOKED_UP] and answer["missing"] == ["com.example.missing"])
+    page = result("details", packages=[LOOKED_UP])["apps"][0]
+    absent = {"downloads", "ads", "ageRating", "stars", "contact", "privacyPolicy", "permissions", "dataSafety"} - page.keys()
+    check("the details of one app fill the page", not absent, sorted(absent))
+    first = result("reviews", package=LOOKED_UP)
+    second = result("reviews", package=LOOKED_UP, page=first.get("next") or "none")
+    check("two pages of reviews arrive", first.get("reviews") and second.get("reviews") and first["reviews"] != second["reviews"], len(first.get("reviews", [])))
 
 
 def download():
