@@ -87,6 +87,13 @@ class SignInActivity : Activity() {
         if (view != null && view.canGoBack()) view.goBack() else finish()
     }
 
+    override fun finish() {
+        val flow = StoreGraph.get(this).signIn
+        val mine = ticket
+        if (flow.isOpen(mine)) flow.cancel(mine)
+        super.finish()
+    }
+
     override fun onDestroy() {
         main.removeCallbacks(expire)
         val mine = ticket

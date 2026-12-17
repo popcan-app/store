@@ -107,7 +107,7 @@ No parameters, no network. Result:
 - `mode`: `none`, `anonymous`, `microg` or `manual`.
 - `account`: the account in use, or null.
 - `accounts`: up to 16 Google accounts that microG has on the phone.
-- `signIn.state`: `idle`, `open` (the page is or may be shown), `exchanging`, `done` or `failed`; `failed` comes with `signIn.error`, one of the error codes. There is no event for it: ask once a second while the page is open.
+- `signIn.state`: `idle`, `open` (the page is or may be shown), `exchanging`, `done` or `failed`; `failed` comes with `signIn.error`, one of the error codes. A page that was closed without signing in is `idle` at once. There is no event for it: ask once a second while the page is open.
 
 ### auth.select
 
