@@ -1,0 +1,14 @@
+.gradle/
+.kotlin/
+.sdk/
+build/
+dist/
+local.properties
+*.jks
+*.pk8
+*.pem
+.env
+.env.*
+AGENTS.local.md
+CLAUDE.local.md
+.DS_Store

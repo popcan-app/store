@@ -1,0 +1,44 @@
+Popcan Store
+Copyright 2026 Jonas Danila
+
+Popcan Store is free software under the GNU General Public License, version 3
+only (LICENSE). It comes without any warranty. The parts listed below keep
+their own licences and copyright holders.
+
+A copy of this file, of LICENSE and of the texts in LICENSES/ is inside the APK
+under assets/licences/. The source of every release, with the sources of the
+libraries below, is attached to that release.
+
+Linked under the GNU General Public License, version 3 or later:
+
+- com.auroraoss:gplayapi:4.0.1
+  Copyright Aurora OSS and The Calyx Institute
+  https://gitlab.com/AuroraOSS/gplayapi, commit 5bca6968a1c955b88a311a3b571296fd12464727
+
+Linked under the Apache License, Version 2.0 (LICENSES/Apache-2.0.txt):
+
+- androidx.annotation:annotation-jvm:1.9.1
+- androidx.startup:startup-runtime:1.2.0
+- androidx.tracing:tracing:1.0.0
+  Copyright The Android Open Source Project
+- com.squareup.okhttp3:okhttp-android:5.3.2
+- com.squareup.okio:okio-jvm:3.16.4
+  Copyright Square, Inc.
+- org.jetbrains.kotlin:kotlin-stdlib:2.3.21
+- org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0
+- org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.11.0
+- org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.11.0
+- org.jetbrains:annotations:23.0.0
+  Copyright JetBrains s.r.o. and contributors
+
+Linked under the BSD 3-Clause License (LICENSES/BSD-3-Clause-protobuf.txt):
+
+- com.google.protobuf:protobuf-javalite:4.34.1
+  Copyright 2008 Google Inc.
+
+In this repository only:
+
+- The Gradle wrapper (gradlew, gradlew.bat, gradle/wrapper/), Apache-2.0,
+  Copyright the Gradle authors.
+- CLA.md is adapted from the Individual Contributor License Agreement of the
+  Apache Software Foundation, Apache-2.0.

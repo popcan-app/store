@@ -1,0 +1,8 @@
+SID=BAD_COOKIE
+LSID=BAD_COOKIE
+services=android,hist
+Email=owner@example.com
+Token=aas_et/INVENTED-token_1=
+GooglePlusUpdate=0
+firstName=Example
+lastName=Owner
