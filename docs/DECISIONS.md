@@ -51,3 +51,7 @@ The minified app passed the [smoke test](SMOKE.md) on the device image, so the f
 ## 13. Reviews come from the public website in every mode (2026-12-17)
 
 gplayapi 4.0.1 has `ReviewApi`, but it refuses a session without an account and offers no order by usefulness. The website answers without an account, sorts both ways and gives the version, the date and the developer's reply. The store therefore sends the website's review request (`oCPfdb`) itself, through gplayapi's public `WebClient`, to the address that search already uses, so `GuardEngine` lets nothing new out. It also means that Google does not tie read reviews to the owner's account. This was tried on 2026-12-17 (`make network`: two pages in both orders, and an unknown app). The price: the request is not documented and the answer is read by position, so Google can break it at any time; `make network` shows it.
+
+## 14. The smoke test builds the image of `device` (2026-12-17)
+
+Since `device` carries the store and microG and keeps them off in `services.jar`, a layer on top of the published image would test another switch than the one phones have. The smoke test now builds the image from the sources of `device`, with the store and microG under test in place of the pinned ones, and turns them on with `services.configure`. It takes longer, and in return the allowlist, the ahead-of-time compilation and the system app's own client of the store are tested with the new APK before `device` raises its pin.

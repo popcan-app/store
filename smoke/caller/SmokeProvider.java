@@ -11,7 +11,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.content.pm.PackageInstaller;
-import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Binder;
@@ -22,7 +21,6 @@ import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.util.Base64;
 
-import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -37,7 +35,6 @@ import org.json.JSONObject;
 /** Test only: lets root drive the store as the system app does. Never part of a release. */
 public class SmokeProvider extends ContentProvider {
     private static final String STORE = "app.popcan.store";
-    private static final String[] OPT_IN = {STORE, "com.google.android.gms", "com.android.vending"};
 
     private final JSONArray events = new JSONArray();
     private volatile IBinder store;
@@ -65,19 +62,6 @@ public class SmokeProvider extends ContentProvider {
 
     @Override
     public boolean onCreate() {
-        File seen = new File(getContext().createDeviceProtectedStorageContext().getFilesDir(), "smoke-first-boot");
-        if (!seen.exists()) {
-            PackageManager pm = getContext().getPackageManager();
-            for (String name : OPT_IN) {
-                pm.setApplicationEnabledSetting(name, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, 0);
-            }
-            seen.getParentFile().mkdirs();
-            try {
-                seen.createNewFile();
-            } catch (java.io.IOException e) {
-                throw new IllegalStateException(e);
-            }
-        }
         return true;
     }
 

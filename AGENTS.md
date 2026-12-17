@@ -4,7 +4,7 @@ Read [docs/RULES.md](docs/RULES.md) first: the rules of every popcan-app reposit
 
 `popcan-app/store` builds `app.popcan.store`, an Android app without a launcher screen that searches Google Play, reads app details and reviews, and downloads apps for the system app of `popcan-app/device`. GPL-3.0-only, because it links gplayapi.
 
-Status: the app, its protocol, tests and release workflow exist. On 2026-12-17 the minified app ran on the real device image: the caller gate, the anonymous mode, downloads, storage, the sign-in page and the microg mode without an account ([docs/SMOKE.md](docs/SMOKE.md)). v0.1.0 was released the same day, and the image of `device` carries it. 0.2.0 adds the whole Play page (age rating, ads, purchases, data safety, contacts, permissions, reviews) and is not released yet: its smoke test has not run. Nothing that needs a Google account has ever run.
+Status: the app, its protocol, tests and release workflow exist. On 2026-12-17 the minified app ran on the real device image: the caller gate, the anonymous mode, downloads, storage, the sign-in page and the microg mode without an account ([docs/SMOKE.md](docs/SMOKE.md)). v0.1.0 was released the same day, and the image of `device` carries it. 0.2.0 adds the whole Play page (age rating, ads, purchases, data safety, contacts, permissions, reviews); it passed the smoke test on the image of `device` with its own switch and client, and is not released yet. Nothing that needs a Google account has ever run.
 
 ## Layout
 

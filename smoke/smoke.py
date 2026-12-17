@@ -17,7 +17,8 @@ PLAY_CERTIFICATE = "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60
 STRANGERS = ("app.popcan.stranger", "app.popcan.insider")
 REFUSED = "call=refused other=refused interface=refused dump=refused"
 QUERY, LOOKED_UP = "periodic table", "org.mozilla.focus"
-SMALL, BIG = "com.google.android.calculator", "com.google.android.apps.maps"
+PAGE = {"downloads", "ads", "ageRating", "stars", "contact", "privacyPolicy", "permissions", "dataSafety"}
+SMALL, SPLIT, BIG = "com.google.android.calculator", "com.google.android.apps.authenticator2", "com.google.android.apps.maps"
 PRIVATE = "/data/user/0/app.popcan.store/no_backup"
 CHECKIN = "content://com.google.android.gms.microg.settings/check-in"
 NFT = """
@@ -30,7 +31,7 @@ add rule inet smoke out oifname != "lo" update @uids { meta skuid counter }
 add rule inet smoke out jump broken
 """
 
-passed, failed, known, environment = [], [], [], []
+passed, failed, environment = [], [], []
 
 
 def sh(*command, stdin=None):
@@ -82,7 +83,7 @@ def network(*command, stdin=None):
 
 
 def control(method, **params):
-    return json.loads(network(f"{WORK}/devicectl", "-addr", "@popcan.device", "call", method, json.dumps(params)).splitlines()[0])
+    return json.loads(network(f"{WORK}/devicectl", "-addr", "@popcan.device", "-timeout", "2m", "call", method, json.dumps(params)).splitlines()[0])
 
 
 def packets(package):
@@ -110,12 +111,6 @@ def log():
 def check(name, good, detail=""):
     (passed if good else failed).append(name)
     print(f"{'ok  ' if good else 'FAIL'} {name}" + (f": {detail}" if detail != "" and (not good or detail is not True) else ""), flush=True)
-
-
-def defect(name, present, where):
-    if present:
-        known.append(name)
-    print(f"{'KNOWN DEFECT' if present else 'GONE, update docs/SMOKE.md'} {name} ({where})", flush=True)
 
 
 def until(condition, seconds, step=0.2):
@@ -193,6 +188,10 @@ def certificates():
     return {p["package"]: (p["signers"], p.get("signerLineage", [])) for p in listed}
 
 
+def disabled():
+    return {p for p in OPT_IN if f"package:{p}" in android("/system/bin/pm", "list", "packages", "-d").split()}
+
+
 def installed():
     signers = {package: value[0] for package, value in certificates().items()}
     own = open(f"{WORK}/certificate").read().strip()
@@ -206,20 +205,24 @@ def installed():
     granted = set(re.findall(r"(android\.permission\.\w+): granted=true", dump))
     check("the store holds its two permissions", granted == {"android.permission.INTERNET", "android.permission.GET_ACCOUNTS_PRIVILEGED"}, sorted(granted))
     complaints = [line for line in log() if "not in privileged permission allowlist" in line and any(p + " " in line for p in OPT_IN)]
-    check("the allowlist covers every privileged permission", not complaints, complaints[:3])
+    reported = android("/system/bin/getprop", "ro.control_privapp_permissions") == "log"
+    check("the allowlist covers every privileged permission", reported and not complaints, (reported, complaints[:3]))
 
 
 def quiet():
-    disabled = android("/system/bin/pm", "list", "packages", "-d").split()
-    check("everything is disabled on the first boot", all(f"package:{p}" in disabled for p in OPT_IN))
+    check("everything is disabled on the first boot", disabled() == set(OPT_IN), disabled())
     births = [line for line in log() if "am_proc_start" in line and any(f",{p}" in line for p in OPT_IN)]
     check("nothing has started", not births and not any(processes(p) for p in OPT_IN), births)
     check("nothing has sent a packet", not any(packets(p) for p in OPT_IN))
     answer = hook("bind")
     check("a disabled store cannot be bound", not answer.get("connected"), answer)
-    android("/system/bin/pm", "enable", STORE)
+    for package in OPT_IN:
+        android("/system/bin/pm", "enable", package)
+    check("root cannot enable them behind the owner's back", disabled() == set(OPT_IN), disabled())
+    switched = control("services.configure", store=True)
     time.sleep(5)
-    check("enabling the store starts nothing", not processes(STORE))
+    check("the owner's switch enables the store only", disabled() == {GMS, VENDING}, (switched, disabled()))
+    check("enabling the store starts nothing", not processes(STORE) and not packets(STORE))
 
 
 def gate():
@@ -257,7 +260,7 @@ def anonymous():
     answer = result("details", packages=[LOOKED_UP, "com.example.missing"])
     check("details answer", [a["package"] for a in answer.get("apps", [])] == [LOOKED_UP] and answer["missing"] == ["com.example.missing"])
     page = result("details", packages=[LOOKED_UP])["apps"][0]
-    absent = {"downloads", "ads", "ageRating", "stars", "contact", "privacyPolicy", "permissions", "dataSafety"} - page.keys()
+    absent = PAGE - page.keys()
     check("the details of one app fill the page", not absent, sorted(absent))
     first = result("reviews", package=LOOKED_UP)
     second = result("reviews", package=LOOKED_UP, page=first.get("next") or "none")
@@ -364,7 +367,9 @@ def sign_in():
     time.sleep(3)
     check("back returns to the previous page", moved and "SignInActivity" in top() and sign_in_state() == "open", (moved, top()))
     android("/system/bin/input", "keyevent", "BACK")
-    check("back on the first page closes the sign-in", until(lambda: "SignInActivity" not in top(), 10) and sign_in_state() == "idle")
+    closed = until(lambda: "SignInActivity" not in top(), 10)
+    state = sign_in_state()
+    check("back on the first page closes the sign-in at once", closed and state == "idle", (closed, state))
     opened()
     first = top()
     check("selecting again opens a new page instead", opened() and until(lambda: "SignInActivity" in top() and top() != first, 10) and drawn() and sign_in_state() == "open", (first, top()))
@@ -388,6 +393,26 @@ def sign_in():
     check("no cookie is left, even when the page closes while it loads", cookies() == [], cookies())
 
 
+def system_app():
+    hook("unbind")
+    selected = control("store.auth.select", mode="anonymous")
+    check("the system app selects anonymous itself", selected.get("result", {}).get("status", {}).get("mode") == "anonymous", selected)
+    found = control("store.search", query=QUERY)
+    check("the system app understands the search", len(found.get("result", {}).get("apps", [])) > 5, found.get("error", True))
+    answer = control("store.details", packages=[SPLIT, "com.example.missing"])
+    details = answer.get("result", {})
+    check("the system app understands the details", [a["package"] for a in details.get("apps", [])] == [SPLIT] and details["missing"] == ["com.example.missing"], answer.get("error", True))
+    queued = control("store.install", id="smoke", package=SPLIT, versionCode=details["apps"][0]["versionCode"], users=[0])
+
+    def stage():
+        return next((i for i in control("store.installs").get("result", {}).get("installs", []) if i["id"] == "smoke"), {})
+
+    done = until(lambda: stage().get("stage") in ("installed", "failed"), 240, 2) and stage()
+    check("the system app installs an app with its splits", done and done["stage"] == "installed" and len(android("/system/bin/pm", "path", SPLIT).splitlines()) > 1, (queued, done))
+    check("it leaves no files in the store", not staged(), staged())
+    hook("bind")
+
+
 def signed_out():
     check("none deletes the stored session", result("auth.select", mode="none")["status"]["mode"] == "none" and not script(f"ls {PRIVATE}/vault"))
     at = packets(STORE)
@@ -404,40 +429,45 @@ def silent():
 
 def microg():
     plain = signatures()
-    control("signatures.set", enabled=True, packages=[GMS, VENDING])
+    check("disabled microG shows its own certificate", all(plain[p] == [SERVICES_CERTIFICATE] * 2 for p in (GMS, VENDING)))
+    control("signatures.set", enabled=True)
+    control("device.gcm", mode="off")
     restart()
-    faked = {name for name, value in signatures().items() if value != plain.get(name)}
-    check("the signature override covers microG and its store and nothing else", faked == {GMS, VENDING}, sorted(faked))
-    check("they show Google's certificate", all(signatures()[p] == [PLAY_CERTIFICATE] * 2 for p in (GMS, VENDING)))
-    check("apps that only ask for an override get none", all(signatures()[p] == plain[p] for p in STRANGERS))
-    check("disabled microG stays off after a restart", not processes(GMS) and not packets(GMS) and not packets(VENDING))
+    check("disabled microG stays off after a restart", disabled() == {GMS, VENDING} and not processes(GMS) and not packets(GMS) and not packets(VENDING), disabled())
 
     def checked_in():
         found = re.search(r"lastCheckin=(\d+)", android("/system/bin/content", "query", "--uri", CHECKIN))
         return bool(found) and found[1] != "0"
 
-    android("/system/bin/settings", "put", "global", "popcan_gcm_mode", "off")
-    for package in (GMS, VENDING):
-        android("/system/bin/pm", "enable", package)
-    android("/system/bin/content", "update", "--uri", CHECKIN, "--bind", "checkin_enable_service:b:false")
+    def pushing():
+        return ":5228" in network("ss", "-Htn", "state", "established")
+
+    switched = control("services.configure", microg=True)
+    check("the owner's switch enables microG", not disabled() and switched.get("result", {}).get("push") == "off", switched)
     restart()
+    faked = {name for name, value in signatures().items() if value != plain.get(name)}
+    check("the signature override covers microG and its store and nothing else", faked == {GMS, VENDING}, sorted(faked))
+    check("they show Google's certificate", all(signatures()[p] == [PLAY_CERTIFICATE] * 2 for p in (GMS, VENDING)))
+    check("apps that only ask for an override get none", all(signatures()[p] == plain[p] for p in STRANGERS))
     time.sleep(30)
     check("microG starts", bool(processes(GMS)), processes(GMS))
-    check("without its check-in setting microG sends nothing", not checked_in() and packets(GMS) == 0, packets(GMS))
+    check("with push off microG neither checks in nor sends", not checked_in() and not pushing() and packets(GMS) == 0, packets(GMS))
 
     hook("bind")
     check("the microg mode without an account says so", code("auth.select", mode="microg") == "account_unknown")
     check("an unknown account is refused", code("auth.select", mode="microg", account="nobody@example.com") == "account_unknown")
     check("the mode stays none", result("auth.status").get("mode") == "none" and packets(STORE) == 0)
 
-    android("/system/bin/content", "update", "--uri", CHECKIN, "--bind", "checkin_enable_service:b:true")
+    control("device.gcm", mode="real")
     restart()
-    check("with the setting microG checks in", until(checked_in, 60, 2))
-    time.sleep(20)
-    defect("popcan_gcm_mode=off stops neither the check-in nor the push connection", checked_in() and ":5228" in network("ss", "-tn"), "popcan-app/services")
+    check("with push on microG checks in and connects", until(lambda: checked_in() and pushing(), 120, 2), (checked_in(), pushing()))
     row = android("/system/bin/content", "query", "--uri", CHECKIN)
     secrets = [v for v in re.findall(r"(?:androidId|securityToken)=(-?\d+)", row) if v != "0"]
-    defect("microG writes its device token to the log", any(s in line for line in log() for s in secrets), "popcan-app/services")
+    check("microG keeps its device token out of the log", len(secrets) == 2 and not any(s in line for line in log() for s in secrets), f"{len(secrets)} secrets")
+    control("device.gcm", mode="off")
+    check("push off closes the connection", until(lambda: not pushing(), 60, 2))
+    control("services.configure", microg=False, store=False)
+    check("switched off again, nothing is left running", disabled() == set(OPT_IN) and not any(processes(p) for p in OPT_IN), disabled())
     crashes = android("/system/bin/logcat", "-d", "-b", "crash")
     check("nothing crashed", not any(p in crashes for p in OPT_IN), crashes[:500])
 
@@ -451,7 +481,7 @@ if boot.returncode != 0:
 try:
     booted()
     time.sleep(15)
-    for step in (installed, quiet, gate, no_mode, anonymous, download, cancel, broken, unbound, kept, sign_in, silent, signed_out, microg):
+    for step in (installed, quiet, gate, no_mode, anonymous, download, cancel, broken, unbound, kept, sign_in, system_app, silent, signed_out, microg):
         print(f"-- {step.__name__}", flush=True)
         try:
             step()
@@ -462,5 +492,5 @@ finally:
     if not KEEP:
         sh("docker", "rm", "-f", NAME)
         sh("docker", "volume", "rm", f"{NAME}-data")
-print(f"smoke: {len(passed)} passed, {len(failed)} failed, {len(known)} known defects elsewhere")
+print(f"smoke: {len(passed)} passed, {len(failed)} failed")
 sys.exit(1 if failed else 0)
