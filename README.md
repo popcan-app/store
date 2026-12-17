@@ -1,6 +1,6 @@
 # popcan-app/store
 
-`app.popcan.store` is the app that looks things up in Google Play for a [Popcan](https://popcan.app) phone: it searches, reads app details and downloads the files of an app. It has no icon and no screen of its own (one sign-in page aside), and only the system app of the [Popcan device image](https://github.com/popcan-app/device) can talk to it. It does not install anything; the system app does that.
+`app.popcan.store` is the app that looks things up in Google Play for a [Popcan](https://popcan.app) phone: it searches, reads app details and reviews, and downloads the files of an app. It has no icon and no screen of its own (one sign-in page aside), and only the system app of the [Popcan device image](https://github.com/popcan-app/device) can talk to it. It does not install anything; the system app does that.
 
 It is a separate app under the GNU General Public License, version 3 only, because it links [gplayapi](https://gitlab.com/AuroraOSS/gplayapi) by Aurora OSS. Popcan is not affiliated with Google. Using Google Play through anything but Google's own apps may go against Google's terms, and Google may limit or close an account used this way.
 
@@ -15,7 +15,7 @@ Nothing is sent to anybody until the system app selects a mode. Then everything 
 | `microg` | The same, tied to the Google account that the owner picked from microG. Free apps that are downloaded are added to that account's library | The account name and a short-lived token, encrypted |
 | `manual` | The same, tied to the account the owner signed in with on Google's page | The account name and a long-lived token for the store, encrypted. It is not added to the phone's accounts |
 
-In every mode searches go to Google's public website without the account, but from the same address. Anonymous does not mean invisible: Google can still link requests by address and device description. Route the phone through a proxy or VPN if that matters.
+In every mode searches and requests for reviews go to Google's public website without the account, but from the same address. Anonymous does not mean invisible: Google can still link requests by address and device description. Route the phone through a proxy or VPN if that matters.
 
 Tokens are encrypted with a key in the Android Keystore, are never written to a log and never given to the system app. Switching to another mode deletes them.
 

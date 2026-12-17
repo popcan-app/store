@@ -2,9 +2,9 @@
 
 Read [docs/RULES.md](docs/RULES.md) first: the rules of every popcan-app repository, synced from formula. Then [docs/PLAN.md](docs/PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PROTOCOL.md](docs/PROTOCOL.md). [docs/DECISIONS.md](docs/DECISIONS.md) records what was decided and why; [docs/QUESTIONS.md](docs/QUESTIONS.md) lists what the maintainer still has to decide.
 
-`popcan-app/store` builds `app.popcan.store`, an Android app without a launcher screen that searches Google Play, reads app details and downloads apps for the system app of `popcan-app/device`. GPL-3.0-only, because it links gplayapi.
+`popcan-app/store` builds `app.popcan.store`, an Android app without a launcher screen that searches Google Play, reads app details and reviews, and downloads apps for the system app of `popcan-app/device`. GPL-3.0-only, because it links gplayapi.
 
-Status: the app, its protocol, tests and release workflow exist. On 2026-12-17 the minified app ran on the real device image: the caller gate, the anonymous mode, downloads, storage, the sign-in page and the microg mode without an account ([docs/SMOKE.md](docs/SMOKE.md)). Nothing that needs a Google account has ever run, nor has the release workflow. No release exists and `device` does not use it yet.
+Status: the app, its protocol, tests and release workflow exist. On 2026-12-17 the minified app ran on the real device image: the caller gate, the anonymous mode, downloads, storage, the sign-in page and the microg mode without an account ([docs/SMOKE.md](docs/SMOKE.md)). v0.1.0 was released the same day, and the image of `device` carries it. 0.2.0 adds the whole Play page (age rating, ads, purchases, data safety, contacts, permissions, reviews) and is not released yet: its smoke test has not run. Nothing that needs a Google account has ever run.
 
 ## Layout
 
@@ -33,7 +33,7 @@ After the JDK in `mise.toml` changes: `mise lock --platform linux-x64,macos-arm6
 
 ## Rules for this repository
 
-- Untrusted input (`SEC-2`) is parsed only in `protocol/` (requests), `play/PlayMapper`, `play/DeliveryPlan`, `play/DownloadUrls` and gplayapi behind them (answers from Google), `auth/SignInPolicy` and `auth/TokenExchange` (sign-in page). Each has caps and a fuzz test.
+- Untrusted input (`SEC-2`) is parsed only in `protocol/` (requests), `play/PlayMapper`, `play/PlayReviews`, `play/DeliveryPlan`, `play/DownloadUrls` and gplayapi behind them (answers from Google), `auth/SignInPolicy` and `auth/TokenExchange` (sign-in page). Each has caps and a fuzz test.
 - `CallerGate` decides on every transaction and trusts a uid, never a certificate or a permission. Do not cache it.
 - A new request to Google needs an entry in `GuardEngine` and a test. Nothing may go out while the mode is `none`. No token dispenser, ever, without a new decision.
 - No logging, no JavaScript bridge and no script evaluation in the sign-in page; `SourceTest` checks this.

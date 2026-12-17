@@ -22,12 +22,23 @@ enum class Mode(val wire: String) {
     }
 }
 
+enum class ReviewSort(val wire: String) {
+    HELPFUL("helpful"),
+    NEWEST("newest"),
+    ;
+
+    companion object {
+        fun of(wire: String): ReviewSort? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
 sealed interface Call {
     data object Hello : Call
     data object AuthStatus : Call
     data class AuthSelect(val mode: Mode, val account: String?, val signIn: Boolean) : Call
     data class Search(val query: String, val page: String?) : Call
     data class Details(val packages: List<String>) : Call
+    data class Reviews(val packageName: String, val sort: ReviewSort, val page: String?) : Call
     data class Download(val packageName: String, val versionCode: Long, val installedCertSha1: String?) : Call
     data class DownloadStatus(val download: String) : Call
     data class DownloadCancel(val download: String) : Call
@@ -41,6 +52,7 @@ sealed interface Call {
             "auth.select",
             "search",
             "details",
+            "reviews",
             "download",
             "download.status",
             "download.cancel",
@@ -122,6 +134,12 @@ object RequestDecoder {
                 ?.takeIf { it.size in 1..Protocol.MAX_PACKAGES }
                 ?.map { item -> item.string()?.takeIf(Names::isPackage) ?: return@only null }
             packages?.let { Call.Details(it.distinct()) }
+        }
+        "reviews" -> p.only("package", "sort", "page") {
+            val name = p.text("package")?.takeIf(Names::isPackage)
+            val sort = p.optional("sort") { p.text(it)?.let(ReviewSort::of) }
+            val page = p.optional("page") { p.text(it)?.takeIf(Names::isPageToken) }
+            if (name == null || sort == null || page == null) null else Call.Reviews(name, sort.value ?: ReviewSort.HELPFUL, page.value)
         }
         "download" -> p.only("package", "versionCode", "installedCertSha1") {
             val name = p.text("package")?.takeIf(Names::isPackage)

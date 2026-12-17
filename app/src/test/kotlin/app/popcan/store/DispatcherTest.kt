@@ -9,10 +9,13 @@ import app.popcan.store.download.Staging
 import app.popcan.store.play.Catalog
 import app.popcan.store.play.DeliveryPlan
 import app.popcan.store.play.FakeEngine
+import app.popcan.store.play.Review
+import app.popcan.store.play.ReviewPage
 import app.popcan.store.play.SearchPage
 import app.popcan.store.play.StoreApp
 import app.popcan.store.protocol.ErrorCode
 import app.popcan.store.protocol.Protocol
+import app.popcan.store.protocol.ReviewSort
 import app.popcan.store.protocol.StoreException
 import java.io.IOException
 import java.util.Locale
@@ -23,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -53,6 +57,12 @@ class DispatcherTest {
         override suspend fun search(query: String, page: String?) = SearchPage(lookup(listOf("com.example.one")), "next")
 
         override suspend fun details(packages: List<String>) = lookup(packages)
+
+        override suspend fun reviews(packageName: String, sort: ReviewSort, page: String?): ReviewPage {
+            lookup(listOf(packageName))
+            val review = Review("Example reader", 4, 1_700_000_000_000, "Useful", "", 0, "Thank you", 0)
+            return ReviewPage(listOf(review), if (page == null) "${sort.wire}-2" else null)
+        }
 
         override suspend fun delivery(packageName: String, versionCode: Long, installedCertSha1: String?): DeliveryPlan =
             throw StoreException(ErrorCode.NOT_OWNED)
@@ -109,6 +119,17 @@ class DispatcherTest {
         assertEquals(listOf("com.example.two"), result.getValue("missing").jsonArray.map { it.jsonPrimitive.content })
         val single = send("details", """{"packages":["com.example.one"]}""").result()
         assertEquals("long", single.getValue("apps").jsonArray[0].jsonObject.getValue("description").jsonPrimitive.content)
+    }
+
+    @Test
+    fun reviewsComeInPagesAndLeaveOutWhatIsMissing() = runBlocking {
+        val first = send("reviews", """{"package":"com.example.one","sort":"newest"}""").result()
+        assertEquals("newest-2", first.getValue("next").jsonPrimitive.content)
+        val expected = """[{"author":"Example reader","stars":4,"time":1700000000000,"text":"Useful","reply":{"text":"Thank you"}}]"""
+        assertEquals(expected, first.getValue("reviews").toString())
+        val last = send("reviews", """{"package":"com.example.one","page":"helpful-2"}""").result()
+        assertEquals(JsonNull, last.getValue("next"))
+        assertEquals("invalid_request", send("reviews", """{"package":"com.example.one","sort":"best"}""").error())
     }
 
     @Test

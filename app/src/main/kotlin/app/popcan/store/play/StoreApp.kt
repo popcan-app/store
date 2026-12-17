@@ -1,6 +1,7 @@
 package app.popcan.store.play
 
 import app.popcan.store.protocol.Protocol
+import app.popcan.store.protocol.ReviewSort
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -15,6 +16,8 @@ data class StoreApp(
     val icon: String = "",
     val rating: Float = 0f,
     val ratings: Long = 0,
+    val downloads: String = "",
+    val downloadCount: Long = 0,
     val free: Boolean = false,
     val price: String = "",
     val available: Boolean = false,
@@ -30,6 +33,7 @@ data class StoreApp(
     val description: String = "",
     val changes: String = "",
     val screenshots: List<String> = emptyList(),
+    val listing: Listing = Listing(),
     val offerType: Int = 1,
 ) {
     fun card(): JsonObject = buildJsonObject { head() }
@@ -52,6 +56,7 @@ data class StoreApp(
             put("description", JsonPrimitive(description))
             put("changes", JsonPrimitive(changes))
             put("screenshots", JsonArray(screenshots.map(::JsonPrimitive)))
+            listing.json().forEach(::put)
         }
     }
 
@@ -62,6 +67,8 @@ data class StoreApp(
         put("icon", JsonPrimitive(icon))
         put("rating", JsonPrimitive(rating))
         put("ratings", JsonPrimitive(ratings))
+        if (downloads.isNotEmpty()) put("downloads", JsonPrimitive(downloads))
+        if (downloadCount > 0) put("downloadCount", JsonPrimitive(downloadCount))
         put("free", JsonPrimitive(free))
         put("price", JsonPrimitive(price))
         put("available", JsonPrimitive(available))
@@ -83,6 +90,7 @@ data class StoreApp(
         const val MAX_SCREENSHOTS = 16
         const val MAX_CERTIFICATES = 16
         const val MAX_LIBRARIES = 16
+        const val MAX_DOWNLOADS = 32
     }
 }
 
@@ -96,6 +104,8 @@ interface Catalog {
     suspend fun search(query: String, page: String?): SearchPage
 
     suspend fun details(packages: List<String>): List<StoreApp>
+
+    suspend fun reviews(packageName: String, sort: ReviewSort, page: String?): ReviewPage
 
     suspend fun delivery(packageName: String, versionCode: Long, installedCertSha1: String?): DeliveryPlan
 }

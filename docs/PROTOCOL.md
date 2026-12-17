@@ -83,13 +83,13 @@ Request: `{"v":1,"id":"r1","method":"search","params":{"query":"notes"}}`
 
 Response: `{"v":1,"id":"r1","result":{...}}` or `{"v":1,"id":"r1","error":{"code":"busy","message":"..."}}`. `id` is null when the request's own could not be read. Act on `code`; `message` is a fixed English text for logs. A client must ignore keys it does not know: new ones may appear in version 1.
 
-At most 4 calls of `auth.select` (except mode `none`), `search` and `details` run at once; one more gets `busy`.
+At most 4 calls of `auth.select` (except mode `none`), `search`, `details` and `reviews` run at once; one more gets `busy`.
 
 A package name has 3 to 223 characters and at least two segments of ASCII letters, digits and `_`, each starting with a letter.
 
 ### hello
 
-No parameters. Result: `{"protocol":1,"versionCode":1,"versionName":"0.1.0","methods":[...],"limits":{"calls":4,"packages":50,"downloads":4}}`.
+No parameters. Result: `{"protocol":1,"versionCode":2,"versionName":"0.2.0","methods":[...],"limits":{"calls":4,"packages":50,"downloads":4}}`.
 
 ### auth.status
 
@@ -144,6 +144,7 @@ An app:
 | `package`, `name`, `developer` | both | names up to 120 characters |
 | `icon` | both | `https` address on a Google image host, or empty |
 | `rating`, `ratings` | both | 0 to 5; number of ratings |
+| `downloads`, `downloadCount` | both | how often the app was installed, rounded down: Play's short text without a plus sign (`1M`), up to 32 characters, and the number |
 | `free`, `price` | both | `price` is display text, up to 64 characters |
 | `available`, `restriction` | both | `restriction` is empty when available, else a lower-case word for the reason |
 | `versionCode`, `versionName` | both | 0 and empty when unknown; such an app cannot be downloaded yet |
@@ -152,10 +153,66 @@ An app:
 | `libraries` | details | `{"package","versionCode"}` of up to 16 static libraries the app needs |
 | `description`, `changes` | details of one package | up to 8000 and 2000 characters, may contain Google's HTML; treat as untrusted text |
 | `screenshots` | details of one package | up to 16 addresses like `icon` |
+| `ads` | details of one package | whether Play marks the app as containing ads |
+| `inAppPurchases` | details of one package | display text with the price range, up to 120 characters |
+| `ageRating` | details of one package | `title`, such as `PEGI 3`, up to 120 characters; `reason`, usually the rating board's content warnings such as `Mild violence`, and `description`, usually what users can do, such as `Users Interact, In-App Purchases`, up to 500 each |
+| `stars` | details of one package | five numbers: how many ratings gave one star, two, three, four and five |
+| `contact` | details of one package | `email`; `website`; `address`, up to 500 characters in lines; `phone`, up to 40 |
+| `privacyPolicy` | details of one package | address of the privacy policy |
+| `permissions` | details of one package | up to 200 permission names that the app declares, such as `android.permission.CAMERA` |
+| `dataSafety` | details of one package | see below |
 
-All texts come from strangers. Control characters are removed, nothing else. A signature check before an install asks whether `certSha256` holds the APK's certificate or one of the certificates in its signing lineage: for an app with a rotated key Play may name only the older one.
+**A key is absent when Play says nothing about it**: this holds for `downloads` and `downloadCount`, for every key from `inAppPurchases` down, and for the keys inside them. An app without `inAppPurchases` has none that Play knows of. `ads` is always there in the details of one package.
+
+`dataSafety` is what the developer declared to Google; nobody has checked it:
+
+```json
+{
+  "shared": {"title": "No data shared with third parties", "description": "...", "items": []},
+  "collected": {
+    "title": "Data collected",
+    "description": "Data this app may collect",
+    "items": [{"category": "Location", "name": "Approximate location", "purpose": "App functionality, Analytics", "optional": true}]
+  },
+  "security": [{"title": "Data is encrypted in transit", "description": "..."}],
+  "accountDeletion": "https://example.com/delete-account",
+  "dataDeletion": "https://example.com/delete-data"
+}
+```
+
+`shared` and `collected` have up to 64 items each, `security` up to 16 entries; `items` and `optional` are always there. A section with a title and no items means that the developer declared nothing of the kind; an absent section means that Play has no answer. Titles, categories and names have up to 120 characters, purposes 300, descriptions 500.
+
+`website`, `privacyPolicy`, `accountDeletion` and `dataDeletion` are `http` or `https` addresses of up to 1024 ASCII characters, on any host: show the host before opening one.
+
+Texts are in the phone's language, as Play words them.
+
+All texts come from strangers. Control characters are removed, nothing else; `description`, `changes` and the descriptions in `dataSafety` may contain HTML. A signature check before an install asks whether `certSha256` holds the APK's certificate or one of the certificates in its signing lineage: for an app with a rotated key Play may name only the older one.
 
 To look for updates, ask for the installed packages in batches of 50 and compare `versionCode`.
+
+### reviews
+
+| Parameter | |
+| --- | --- |
+| `package` | required |
+| `sort` | `helpful` (default, Play's order) or `newest` |
+| `page` | `next` of the previous result for the same package and `sort`, up to 4096 characters |
+
+Result: `{"reviews":[...],"next":"..."}` with up to 20 reviews; `next` is null on the last page. An app without reviews, and one that Play does not know, give an empty list.
+
+```json
+{
+  "author": "Example reader",
+  "stars": 4,
+  "time": 1700000000000,
+  "text": "Useful every day",
+  "version": "1.2",
+  "helpful": 12,
+  "reply": {"text": "Thank you", "time": 1700000100000}
+}
+```
+
+Only `stars`, 1 to 5, is always there. `author` is the public display name, up to 120 characters; `time` is in milliseconds since 1970; `text` and `reply.text`, the developer's answer, have up to 2000 characters; `version` is the app version the author had; `helpful` counts the people who found the review helpful. The reviews come from Google's public website, in every mode without the account, and in the phone's language.
 
 ### download
 

@@ -7,6 +7,9 @@ import app.popcan.store.protocol.Text
 import com.aurora.gplayapi.PlayException
 import com.aurora.gplayapi.model.App
 import com.aurora.gplayapi.model.AppFile
+import com.aurora.gplayapi.model.DataSafetyEntryType
+import com.aurora.gplayapi.model.DataSafetyReport
+import com.aurora.gplayapi.model.Rating
 import com.aurora.gplayapi.model.Restriction
 import java.io.IOException
 import java.util.Base64
@@ -21,7 +24,9 @@ object PlayMapper {
             developer = Text.line(app.developerName, StoreApp.MAX_NAME),
             icon = app.iconArtwork.url.takeIf(DownloadUrls::isImage).orEmpty(),
             rating = app.rating.average.takeIf { it in 0f..5f } ?: 0f,
-            ratings = app.rating.count.coerceAtLeast(0),
+            ratings = app.rating.count.takeIf { it > 0 } ?: stars(app.rating).sum(),
+            downloads = Text.line(app.downloadString, StoreApp.MAX_DOWNLOADS).removeSuffix("+"),
+            downloadCount = app.installs.coerceIn(0, Listing.MAX_COUNT),
             free = app.isFree,
             price = Text.line(app.price, 64),
             available = app.restriction == Restriction.AVAILABLE,
@@ -45,9 +50,79 @@ object PlayMapper {
                 .filter(DownloadUrls::isImage)
                 .take(StoreApp.MAX_SCREENSHOTS)
                 .toList(),
+            listing = listing(app),
             offerType = app.offerType,
         )
     }
+
+    private fun listing(app: App): Listing {
+        val safety = app.dataSafety
+        return Listing(
+            ads = app.containsAds,
+            inAppPurchases = Text.line(app.inAppPurchases, Listing.MAX_LABEL),
+            ageRating = AgeRating(
+                title = Text.line(app.contentRating.title, Listing.MAX_LABEL),
+                reason = Text.block(app.contentRating.recommendation, Listing.MAX_REASON),
+                description = Text.block(app.contentRating.description, Listing.MAX_REASON),
+            ),
+            stars = stars(app.rating),
+            developer = Developer(
+                email = app.developerEmail.ifEmpty { app.support.developerEmail }.takeIf(Names::isEmail).orEmpty(),
+                website = link(app.developerWebsite),
+                address = Text.block(BREAK.replace(app.developerAddress.take(Listing.MAX_REASON * 4), "\n"), Listing.MAX_REASON).trim(),
+                phone = Text.line(app.support.developerPhoneNumber, Listing.MAX_PHONE),
+            ),
+            privacyPolicy = link(app.privacyPolicyUrl).ifEmpty { link(safety?.privacyUrl.orEmpty()) },
+            permissions = app.permissions.asSequence()
+                .filter(Names::isPermission)
+                .distinct()
+                .take(Listing.MAX_PERMISSIONS)
+                .toList(),
+            shared = section(safety, DataSafetyEntryType.DATA_SHARED),
+            collected = section(safety, DataSafetyEntryType.DATA_COLLECTED),
+            security = practices(safety),
+            accountDeletion = link(safety?.accountDeletionUrl.orEmpty()),
+            dataDeletion = link(safety?.dataDeletionUrl.orEmpty()),
+        )
+    }
+
+    private fun stars(rating: Rating): List<Long> =
+        listOf(rating.oneStar, rating.twoStar, rating.threeStar, rating.fourStar, rating.fiveStar)
+            .map { it.coerceIn(0, Listing.MAX_COUNT) }
+
+    private fun link(url: String): String = url.takeIf(DownloadUrls::isLink).orEmpty()
+
+    private fun section(report: DataSafetyReport?, type: DataSafetyEntryType): DataSection? {
+        val entry = report?.entries?.firstOrNull { it.type == type } ?: return null
+        val title = Text.line(entry.name, Listing.MAX_LABEL)
+        val items = entry.subEntries.asSequence()
+            .flatMap { group ->
+                val category = Text.line(group.name, Listing.MAX_LABEL)
+                group.data.asSequence().map {
+                    DataUse(
+                        category = category,
+                        name = Text.line(it.name, Listing.MAX_LABEL),
+                        purpose = Text.line(it.reason, Listing.MAX_PURPOSE),
+                        optional = it.optional,
+                    )
+                }
+            }
+            .filter { it.name.isNotBlank() }
+            .take(Listing.MAX_DATA)
+            .toList()
+        if (title.isBlank() && items.isEmpty()) return null
+        return DataSection(title, Text.block(entry.description, Listing.MAX_REASON), items)
+    }
+
+    private fun practices(report: DataSafetyReport?): List<Practice> =
+        report?.entries?.firstOrNull { it.type == DataSafetyEntryType.SECURITY_PRACTICES }?.subEntries.orEmpty()
+            .asSequence()
+            .map { Practice(Text.line(it.name, Listing.MAX_LABEL), Text.block(it.description, Listing.MAX_REASON)) }
+            .filter { it.title.isNotBlank() }
+            .take(Listing.MAX_PRACTICES)
+            .toList()
+
+    private val BREAK = Regex("<br ?/?>", RegexOption.IGNORE_CASE)
 
     fun file(file: AppFile): OfferedFile = OfferedFile(
         name = file.name,

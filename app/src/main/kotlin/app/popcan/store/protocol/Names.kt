@@ -29,6 +29,9 @@ object Names {
         return at in 1..<value.length - 1 && value.indexOf('@', at + 1) < 0
     }
 
+    fun isPermission(value: String): Boolean =
+        value.length in 1..Protocol.MAX_PERMISSION && value.all { it.isAsciiLetter() || it in '0'..'9' || it in "._-" }
+
     fun isPageToken(value: String): Boolean =
         value.length in 1..Protocol.MAX_PAGE_TOKEN && value.all { it.isAsciiLetter() || it in '0'..'9' || it in "+/=_-.:~%" }
 

@@ -10,6 +10,7 @@ import app.popcan.store.play.Http
 import app.popcan.store.play.PlayCatalog
 import app.popcan.store.protocol.ErrorCode
 import app.popcan.store.protocol.Mode
+import app.popcan.store.protocol.ReviewSort
 import app.popcan.store.protocol.StoreException
 import com.aurora.gplayapi.device.DeviceRegistry
 import com.aurora.gplayapi.engine.OkHttpEngine
@@ -48,6 +49,13 @@ class LiveTest {
         val app = catalog.details(listOf(APP, "com.example.missing")).single()
         println("details: ${app.packageName} ${app.versionCode}, ${app.certSha256.size} certificates")
         assertTrue(app.free && app.versionCode > 0)
+        println("listing: ${app.downloads}, ${app.details(full = true).keys}")
+        for (sort in ReviewSort.entries) {
+            val first = catalog.reviews(APP, sort, null)
+            val second = catalog.reviews(APP, sort, checkNotNull(first.next))
+            println("reviews: ${sort.wire}, ${first.reviews.size} and ${second.reviews.size}")
+            assertTrue(first.reviews.isNotEmpty() && second.reviews.isNotEmpty() && first.reviews != second.reviews)
+        }
         val plan = catalog.delivery(APP, app.versionCode, null)
         println("delivery: " + plan.files.joinToString { "${it.name} ${it.size} ${it.hash.algorithm}" })
         val file = plan.files.minBy { it.size }

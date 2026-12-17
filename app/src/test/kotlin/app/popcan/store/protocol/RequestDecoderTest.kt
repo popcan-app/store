@@ -30,6 +30,7 @@ class RequestDecoderTest {
             "auth.select" to ("""{"mode":"microg","account":"owner@example.com"}""" to Call.AuthSelect(Mode.MICROG, "owner@example.com", false)),
             "search" to ("""{"query":"notes @ home","page":"abc=_-"}""" to Call.Search("notes @ home", "abc=_-")),
             "details" to ("""{"packages":["com.example.one","com.example.two","com.example.one"]}""" to Call.Details(listOf("com.example.one", "com.example.two"))),
+            "reviews" to ("""{"package":"com.example.one","sort":"newest","page":"abc"}""" to Call.Reviews("com.example.one", ReviewSort.NEWEST, "abc")),
             "download" to ("""{"package":"com.example.one","versionCode":12,"installedCertSha1":"${"ab".repeat(20)}"}""" to Call.Download("com.example.one", 12, "ab".repeat(20))),
             "download.status" to ("""{"download":"$download"}""" to Call.DownloadStatus(download)),
             "download.cancel" to ("""{"download":"$download"}""" to Call.DownloadCancel(download)),
@@ -39,6 +40,7 @@ class RequestDecoderTest {
         assertEquals(Call.METHODS.toSet(), samples.keys)
         for ((method, sample) in samples) assertEquals(sample.second, call(method, sample.first))
         assertEquals(Call.Hello, decode("""{"v":1,"id":"x","method":"hello"}""").call)
+        assertEquals(Call.Reviews("com.example.one", ReviewSort.HELPFUL, null), call("reviews", """{"package":"com.example.one"}"""))
         assertEquals(Call.AuthSelect(Mode.MANUAL, null, true), call("auth.select", """{"mode":"manual","signIn":true}"""))
     }
 
@@ -76,6 +78,13 @@ class RequestDecoderTest {
         refusedParams("details", """{"packages":[]}""")
         refusedParams("details", """{"packages":[${List(51) { "\"com.example.a$it\"" }.joinToString(",")}]}""")
         refusedParams("details", """{"packages":["com.example.one",1]}""")
+        refusedParams("reviews", "{}")
+        refusedParams("reviews", """{"package":"example"}""")
+        refusedParams("reviews", """{"package":"com.example.one","sort":"1"}""")
+        refusedParams("reviews", """{"package":"com.example.one","sort":null}""")
+        refusedParams("reviews", """{"package":"com.example.one","page":"a\"]"}""")
+        refusedParams("reviews", """{"package":"com.example.one","page":"${"a".repeat(4097)}"}""")
+        refusedParams("reviews", """{"package":"com.example.one","count":1000}""")
         refusedParams("download", """{"package":"com.example.one"}""")
         refusedParams("download", """{"package":"com.example.one","versionCode":0}""")
         refusedParams("download", """{"package":"com.example.one","versionCode":-1}""")
@@ -114,6 +123,7 @@ class RequestDecoderTest {
         } + listOf(
             """{"v":1,"id":"a","method":"search","params":{"query":"notes"}}""",
             """{"v":1,"id":"a","method":"details","params":{"packages":["com.example.one"]}}""",
+            """{"v":1,"id":"a","method":"reviews","params":{"package":"com.example.one","sort":"newest","page":"abc"}}""",
             """{"v":1,"id":"a","method":"download","params":{"package":"com.example.one","versionCode":12}}""",
         )
         Fuzz.bytes("request", seeds.map { it.encodeToByteArray() }) { input ->
@@ -123,6 +133,7 @@ class RequestDecoderTest {
                 when (val call = request.call) {
                     is Call.Details -> assertTrue(call.packages.size in 1..50 && call.packages.all(Names::isPackage))
                     is Call.Download -> assertTrue(Names.isPackage(call.packageName) && call.versionCode > 0)
+                    is Call.Reviews -> assertTrue(Names.isPackage(call.packageName) && call.page?.let(Names::isPageToken) != false)
                     is Call.Search -> assertTrue(Names.isQuery(call.query))
                     is Call.AuthSelect -> assertTrue(call.account == null || Names.isEmail(call.account))
                     else -> Unit

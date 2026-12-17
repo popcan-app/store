@@ -16,11 +16,14 @@ import com.aurora.gplayapi.proto.v2.Payload
 import com.aurora.gplayapi.proto.v2.PlayResponse
 import com.aurora.gplayapi.proto.v2.SplitDelivery
 import com.aurora.gplayapi.proto.v2.StringWrapper
+import com.aurora.gplayapi.proto.v2.UrlWrapper
 import com.aurora.gplayapi.session.AnonymousSession
 import com.aurora.gplayapi.session.AuthenticatedSession
 import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 
 class FakeEngine(private val answer: (PlayRequest) -> HttpResponse) : HttpEngine {
     val requests = CopyOnWriteArrayList<PlayRequest>()
@@ -98,6 +101,105 @@ object PlayFixtures {
                 .setRegionalMetadata(regional)
                 .setGenericMetadata(generic),
         ).build()
+    }
+
+    fun listed(name: String, pad: String = "", many: Int = 1): ItemResponse.Item {
+        val plain = item(name)
+        val regional = plain.metadata.regionalMetadata.toBuilder()
+            .setRating(
+                ItemResponse.Rating.newBuilder()
+                    .setStarRating(4.5f).setRatingCount(100)
+                    .setRatingOneStar(5).setRatingTwoStar(4).setRatingThreeStar(6).setRatingFourStar(15).setRatingFiveStar(70),
+            )
+            .setContentRating(
+                ItemResponse.ContentRating.newBuilder()
+                    .setTitle("Rated for 7+$pad").setRecommendation("Mild violence$pad").setDescription("Users interact$pad"),
+            )
+        val generic = plain.metadata.genericMetadata.toBuilder()
+            .setDownloads(ItemResponse.GenericMetadata.Downloads.newBuilder().setCountRounded(1_000_000).setLabelAbbreviated("1M$pad"))
+            .setContainsAds(ItemResponse.GenericMetadata.ContainsAds.getDefaultInstance())
+            .setInAppPurchases(ItemResponse.GenericMetadata.InAppPurchases.newBuilder().setPriceRange("$1.00 - $9.00$pad"))
+            .setPrivacyPolicy(
+                ItemResponse.PrivacyPolicy.newBuilder().setTarget(
+                    ItemResponse.PrivacyPolicy.Target.newBuilder().setPolicy(UrlWrapper.newBuilder().setUrl("https://example.com/privacy")),
+                ),
+            )
+            .setDeveloperInfo(
+                ItemResponse.DeveloperInfo.newBuilder()
+                    .setEmail("help@example.com")
+                    .setWebsite("https://example.com")
+                    .setMetadata(
+                        ItemResponse.DeveloperInfo.Metadata.newBuilder()
+                            .setAddress("1 Example Street\nExample Town$pad").setPhone("+1 555 0100$pad"),
+                    ),
+            )
+            .setPermissionWrapper(
+                ItemResponse.GenericMetadata.PermissionWrapper.newBuilder()
+                    .addPermissions(text("android.permission.CAMERA"))
+                    .addPermissions(text("android.permission.CAMERA"))
+                    .addPermissions(text("not a permission"))
+                    .addAllPermissions(if (many > 1) List(many) { text("com.example." + "p".repeat(180) + it) } else emptyList()),
+            )
+            .setDataSafety(
+                ItemResponse.DataSafety.newBuilder()
+                    .setSections(
+                        ItemResponse.DataSafety.Sections.newBuilder()
+                            .setShared(ItemResponse.DataSafety.Section.newBuilder().setTitle("No data shared$pad"))
+                            .setCollected(collected(pad, many)),
+                    )
+                    .setSecurity(
+                        ItemResponse.DataSafety.Security.newBuilder().setTitle("Security practices$pad").addAllPractices(
+                            List(many) {
+                                ItemResponse.DataSafety.Security.Practice.newBuilder()
+                                    .setTitle("Data is encrypted in transit$pad")
+                                    .setDescription(html("A secure connection$pad"))
+                                    .build()
+                            },
+                        ),
+                    ),
+            )
+            .setDataDeletion(
+                ItemResponse.GenericMetadata.DataDeletionWrapper.newBuilder().setDeletion(
+                    ItemResponse.GenericMetadata.DataDeletion.newBuilder().setUrls(
+                        ItemResponse.GenericMetadata.DeletionUrls.newBuilder().setLinks(
+                            ItemResponse.GenericMetadata.DeletionLinks.newBuilder()
+                                .setAccountDeletionUrl("https://example.com/delete")
+                                .setDataDeletionUrl("javascript:alert(1)"),
+                        ),
+                    ),
+                ),
+            )
+        if (pad.isNotEmpty()) {
+            regional.setDescription(text(pad))
+            generic.setUpdateInfo(ItemResponse.GenericMetadata.UpdateInfo.newBuilder().setChangelog(pad).setLastUpdated(pad))
+        }
+        return plain.toBuilder()
+            .setMetadata(plain.metadata.toBuilder().setRegionalMetadata(regional).setGenericMetadata(generic))
+            .build()
+    }
+
+    private fun collected(pad: String, many: Int) = ItemResponse.DataSafety.Section.newBuilder()
+        .setTitle("Data collected$pad")
+        .setDescription(html("Data this app may collect$pad"))
+        .addAllEntries(
+            List(many) {
+                ItemResponse.DataSafety.Entry.newBuilder()
+                    .setHeader(ItemResponse.DataSafety.Entry.Header.newBuilder().setName("Location$pad"))
+                    .addData(
+                        ItemResponse.DataSafety.Entry.DataPoint.newBuilder()
+                            .setName("Approximate location$pad").setPurposes("App functionality$pad").setOptional(1),
+                    )
+                    .build()
+            },
+        )
+
+    private fun html(value: String) = ItemResponse.DataSafety.Html.newBuilder().setHtml(value)
+
+    fun reviews(packageName: String, payload: String?): ByteArray {
+        val frame = JsonArray(
+            listOf("wrb.fr", "oCPfdb", payload, null, null, null, "Reviews@$packageName").map(::JsonPrimitive),
+        )
+        return ")]}'\n\n100\n${JsonArray(listOf(frame))}\n".encodeToByteArray()
     }
 
     fun items(vararg items: ItemResponse.Item): ByteArray =

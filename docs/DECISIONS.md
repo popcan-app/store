@@ -47,3 +47,7 @@ The store serves only `app.popcan.device` from the system image, so a test has t
 ## 12. v0.1.0 goes out with the first push (2026-12-17)
 
 The minified app passed the [smoke test](SMOKE.md) on the device image, so the first push releases it. Nothing that needs a Google account has run yet. The device image will carry the store switched off until the owner turns it on, and what a real sign-in shows goes into a later version.
+
+## 13. Reviews come from the public website in every mode (2026-12-17)
+
+gplayapi 4.0.1 has `ReviewApi`, but it refuses a session without an account and offers no order by usefulness. The website answers without an account, sorts both ways and gives the version, the date and the developer's reply. The store therefore sends the website's review request (`oCPfdb`) itself, through gplayapi's public `WebClient`, to the address that search already uses, so `GuardEngine` lets nothing new out. It also means that Google does not tie read reviews to the owner's account. This was tried on 2026-12-17 (`make network`: two pages in both orders). The price: the request is not documented and the answer is read by position, so Google can break it at any time; `make network` shows it.

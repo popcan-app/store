@@ -39,6 +39,10 @@ class SourceTest {
             Protocol.DESCRIPTOR, Protocol.EVENTS_DESCRIPTOR,
         )
         assertEquals(emptyList<String>(), names.filter { "`$it`" !in document && "### $it" !in document && ", $it" !in document })
+        val keys = listOf(
+            "downloads", "downloadCount", "ads", "inAppPurchases", "ageRating", "stars", "contact", "privacyPolicy", "permissions", "dataSafety",
+        )
+        assertEquals(emptyList<String>(), keys.filter { "| `$it`" !in document && "`, `$it`" !in document })
         val numbers = listOf(
             "65 536" to Protocol.MAX_REQUEST_BYTES, "524 288" to Protocol.MAX_RESPONSE_BYTES, "4096" to Protocol.MAX_EVENT_BYTES,
             "4096" to Protocol.MAX_PAGE_TOKEN, "223" to Protocol.MAX_PACKAGE, "200" to Protocol.MAX_QUERY, "254" to Protocol.MAX_EMAIL,

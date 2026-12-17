@@ -20,8 +20,10 @@ object Protocol {
     const val MAX_PACKAGE = 223
     const val MAX_PACKAGES = 50
     const val MAX_QUERY = 200
+    const val MAX_PERMISSION = 200
     const val MAX_PAGE_TOKEN = 4096
     const val MAX_SEARCH_APPS = 50
+    const val MAX_REVIEWS = 20
     const val MAX_EMAIL = 254
     const val MAX_ACCOUNTS = 16
 }

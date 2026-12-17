@@ -3,12 +3,14 @@ package app.popcan.store.play
 import app.popcan.store.protocol.ErrorCode
 import app.popcan.store.protocol.Names
 import app.popcan.store.protocol.Protocol
+import app.popcan.store.protocol.ReviewSort
 import app.popcan.store.protocol.StoreException
 import com.aurora.gplayapi.PlayClient
 import com.aurora.gplayapi.PlayException
 import com.aurora.gplayapi.model.BundleCursor
 import com.aurora.gplayapi.session.PlaySession
 import com.aurora.gplayapi.session.PlaySessions
+import com.aurora.gplayapi.web.WebClient
 import com.aurora.gplayapi.web.WebPlayClient
 import java.util.Locale
 import kotlinx.coroutines.sync.Mutex
@@ -25,6 +27,7 @@ class PlayCatalog(
     locale: () -> Locale,
 ) : Catalog {
     private val web = WebPlayClient(engine, locale)
+    private val pages = WebClient(engine, locale)
     private val deliveries = Mutex()
 
     override suspend fun search(query: String, page: String?): SearchPage = PlayMapper.mapped {
@@ -46,6 +49,12 @@ class PlayCatalog(
     }
 
     override suspend fun details(packages: List<String>): List<StoreApp> = PlayMapper.mapped { load(packages) }
+
+    override suspend fun reviews(packageName: String, sort: ReviewSort, page: String?): ReviewPage = PlayMapper.mapped {
+        sessions.session()
+        val answer = pages.fetch(listOf(PlayReviews.request(packageName, sort, page)))
+        PlayReviews.page(answer[PlayReviews.TAG]?.get(packageName), page)
+    }
 
     override suspend fun delivery(packageName: String, versionCode: Long, installedCertSha1: String?): DeliveryPlan =
         PlayMapper.mapped {

@@ -87,6 +87,15 @@ class Dispatcher<C : Any>(
                 },
             )
         }
+        is Call.Reviews -> limited {
+            val page = catalog.reviews(call.packageName, call.sort, call.page)
+            Outcome(
+                buildJsonObject {
+                    put("reviews", JsonArray(page.reviews.map { it.json() }))
+                    put("next", page.next?.let(::JsonPrimitive) ?: JsonNull)
+                },
+            )
+        }
         is Call.Download -> {
             if (!auth.mayUseNetwork()) throw StoreException(ErrorCode.MODE_REQUIRED)
             Outcome(
