@@ -34,14 +34,17 @@ object DownloadUrls {
             isGoogleHost(uri.host ?: return false, listOf("googleusercontent.com", "ggpht.com"))
     }
 
-    fun isLink(url: String): Boolean {
-        if (url.length > StoreApp.MAX_URL || url.any { it !in '!'..'~' }) return false
+    fun link(value: String): String {
+        val url = value.trim()
+        if (url.length > StoreApp.MAX_URL || url.any { it !in '!'..'~' }) return ""
         val uri = try {
             URI(url)
         } catch (_: URISyntaxException) {
-            return false
+            return ""
         }
-        return (uri.scheme == "https" || uri.scheme == "http") && uri.rawUserInfo == null && '.' in (uri.host ?: return false)
+        val scheme = uri.scheme?.lowercase()
+        if (scheme != "https" && scheme != "http" || uri.rawUserInfo != null || '.' !in uri.host.orEmpty()) return ""
+        return scheme + url.substring(scheme.length)
     }
 
     private fun isGoogleHost(host: String, domains: List<String>): Boolean {

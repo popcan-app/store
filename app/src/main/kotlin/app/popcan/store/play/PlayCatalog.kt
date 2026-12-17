@@ -32,7 +32,9 @@ class PlayCatalog(
 
     override suspend fun search(query: String, page: String?): SearchPage = PlayMapper.mapped {
         sessions.session()
-        val bundle = if (page == null) web.search.results(query) else web.search.next(query, BundleCursor("", page))
+        val bundle = PlayMapper.website {
+            if (page == null) web.search.results(query) else web.search.next(query, BundleCursor("", page))
+        }
         val found = bundle.clusters.asSequence()
             .flatMap { it.apps }
             .filter { Names.isPackage(it.packageName) }
@@ -52,7 +54,7 @@ class PlayCatalog(
 
     override suspend fun reviews(packageName: String, sort: ReviewSort, page: String?): ReviewPage = PlayMapper.mapped {
         sessions.session()
-        val answer = pages.fetch(listOf(PlayReviews.request(packageName, sort, page)))
+        val answer = PlayMapper.website { pages.fetch(listOf(PlayReviews.request(packageName, sort, page))) }
         PlayReviews.page(answer[PlayReviews.TAG]?.get(packageName), page)
     }
 

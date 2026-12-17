@@ -8,6 +8,7 @@ import app.popcan.store.protocol.ResponseEncoder
 import app.popcan.store.protocol.ReviewSort
 import app.popcan.store.protocol.StoreException
 import com.aurora.gplayapi.model.App
+import com.aurora.gplayapi.model.Support
 import com.aurora.gplayapi.net.HttpResponse
 import com.aurora.gplayapi.net.RequestBody
 import com.aurora.gplayapi.session.PlaySession
@@ -125,12 +126,25 @@ class StorePageTest {
 
     @Test
     fun onlyWebAddressesBecomeLinks() {
-        for (url in listOf("https://example.com/a?b=c#d", "http://example.com")) assertTrue(url, DownloadUrls.isLink(url))
+        for (url in listOf("https://example.com/a?b=c#d", "http://example.com")) assertEquals(url, DownloadUrls.link(url))
         val refused = listOf(
             "", "example.com", "javascript:alert(1)", "intent://example.com", "file:///etc/hosts", "https://a@example.com",
             "https://localhost", "https://example.com/\u202e", "https://example.com/a b", "https://example.com/${"a".repeat(1024)}",
         )
-        for (url in refused) assertFalse(url, DownloadUrls.isLink(url))
+        for (url in refused) assertEquals(url, "", DownloadUrls.link(url))
+    }
+
+    @Test
+    fun theSchemeOfALinkMayHaveCapitals() {
+        val app = checkNotNull(PlayMapper.app(App(packageName = name, developerWebsite = " HTTP://Example.com/A ", privacyPolicyUrl = "Https://example.com")))
+        assertEquals("http://Example.com/A", app.listing.developer.website)
+        assertEquals("https://example.com", app.listing.privacyPolicy)
+    }
+
+    @Test
+    fun aBrokenAddressDoesNotHideTheSupportOne() {
+        val app = App(packageName = name, developerEmail = "write to us", support = Support(developerEmail = "help@example.com"))
+        assertEquals("help@example.com", PlayMapper.app(app)?.listing?.developer?.email)
     }
 
     private val full = """["id-1",["Example reader",[null,2]],4,null,"Useful\nevery day",[1700000000,5],12,["Example","Thank you",[1700000100,0]],null,null,"1.2"]"""
@@ -178,7 +192,17 @@ class StorePageTest {
     }
 
     @Test
+    fun aRefusalOfTheWebsiteIsNotAboutTheAccount() {
+        for (status in listOf(401, 403, 404)) {
+            val refused = catalog(FakeEngine { HttpResponse(status, ByteArray(0)) }, PlayFixtures.account())
+            assertEquals(ErrorCode.UPSTREAM, code { runBlocking { refused.reviews(name, ReviewSort.HELPFUL, null) } })
+            assertEquals(ErrorCode.UPSTREAM, code { runBlocking { refused.search("notes", null) } })
+        }
+    }
+
+    @Test
     fun hostileReviewsAreCapped() {
+        assertEquals(ErrorCode.UPSTREAM, code { reviews("[".repeat(200_000)) })
         val long = "\u4e16\\u0000".repeat(30_000)
         val review = """["id",["$long"],5,null,"$long",[9999999999999,0],-3,["x","$long",[-1,0]],null,null,"$long"]"""
         val page = reviews("[[${List(40) { review }.joinToString(",")}],[null,\"same\"]]", page = "same")
@@ -213,7 +237,7 @@ class StorePageTest {
                 val apps = runBlocking { catalog(FakeEngine { PlayFixtures.ok(input) }).details(listOf(name)) }
                 for (listing in apps.map { it.listing }) {
                     assertTrue(listing.permissions.all(Names::isPermission) && listing.stars.all { it >= 0 })
-                    assertTrue(listOf(listing.privacyPolicy, listing.developer.website).all { it.isEmpty() || DownloadUrls.isLink(it) })
+                    assertTrue(listOf(listing.privacyPolicy, listing.developer.website).all { it == DownloadUrls.link(it) })
                     assertTrue(listing.developer.email.isEmpty() || Names.isEmail(listing.developer.email))
                 }
             }

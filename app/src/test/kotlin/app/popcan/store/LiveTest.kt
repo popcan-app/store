@@ -8,6 +8,7 @@ import app.popcan.store.download.Fetcher
 import app.popcan.store.play.GuardEngine
 import app.popcan.store.play.Http
 import app.popcan.store.play.PlayCatalog
+import app.popcan.store.play.ReviewPage
 import app.popcan.store.protocol.ErrorCode
 import app.popcan.store.protocol.Mode
 import app.popcan.store.protocol.ReviewSort
@@ -56,6 +57,7 @@ class LiveTest {
             println("reviews: ${sort.wire}, ${first.reviews.size} and ${second.reviews.size}")
             assertTrue(first.reviews.isNotEmpty() && second.reviews.isNotEmpty() && first.reviews != second.reviews)
         }
+        assertEquals(ReviewPage(emptyList(), null), catalog.reviews("com.example.missing", ReviewSort.HELPFUL, null))
         val plan = catalog.delivery(APP, app.versionCode, null)
         println("delivery: " + plan.files.joinToString { "${it.name} ${it.size} ${it.hash.algorithm}" })
         val file = plan.files.minBy { it.size }

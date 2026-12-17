@@ -182,7 +182,7 @@ An app:
 
 `shared` and `collected` have up to 64 items each, `security` up to 16 entries; `items` and `optional` are always there. A section with a title and no items means that the developer declared nothing of the kind; an absent section means that Play has no answer. Titles, categories and names have up to 120 characters, purposes 300, descriptions 500.
 
-`website`, `privacyPolicy`, `accountDeletion` and `dataDeletion` are `http` or `https` addresses of up to 1024 ASCII characters, on any host: show the host before opening one.
+`website`, `privacyPolicy`, `accountDeletion` and `dataDeletion` are `http` or `https` addresses of up to 1024 ASCII characters, with the scheme in lower case; any other address is left out. They can lead to any host: show it before opening one.
 
 Texts are in the phone's language, as Play words them.
 

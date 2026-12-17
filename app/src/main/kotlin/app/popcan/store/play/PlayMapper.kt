@@ -67,12 +67,12 @@ object PlayMapper {
             ),
             stars = stars(app.rating),
             developer = Developer(
-                email = app.developerEmail.ifEmpty { app.support.developerEmail }.takeIf(Names::isEmail).orEmpty(),
-                website = link(app.developerWebsite),
-                address = Text.block(BREAK.replace(app.developerAddress.take(Listing.MAX_REASON * 4), "\n"), Listing.MAX_REASON).trim(),
+                email = listOf(app.developerEmail, app.support.developerEmail).firstOrNull(Names::isEmail).orEmpty(),
+                website = DownloadUrls.link(app.developerWebsite),
+                address = Text.block(app.developerAddress.replace("<br/>", "\n"), Listing.MAX_REASON).trim(),
                 phone = Text.line(app.support.developerPhoneNumber, Listing.MAX_PHONE),
             ),
-            privacyPolicy = link(app.privacyPolicyUrl).ifEmpty { link(safety?.privacyUrl.orEmpty()) },
+            privacyPolicy = DownloadUrls.link(app.privacyPolicyUrl).ifEmpty { DownloadUrls.link(safety?.privacyUrl.orEmpty()) },
             permissions = app.permissions.asSequence()
                 .filter(Names::isPermission)
                 .distinct()
@@ -81,16 +81,14 @@ object PlayMapper {
             shared = section(safety, DataSafetyEntryType.DATA_SHARED),
             collected = section(safety, DataSafetyEntryType.DATA_COLLECTED),
             security = practices(safety),
-            accountDeletion = link(safety?.accountDeletionUrl.orEmpty()),
-            dataDeletion = link(safety?.dataDeletionUrl.orEmpty()),
+            accountDeletion = DownloadUrls.link(safety?.accountDeletionUrl.orEmpty()),
+            dataDeletion = DownloadUrls.link(safety?.dataDeletionUrl.orEmpty()),
         )
     }
 
     private fun stars(rating: Rating): List<Long> =
         listOf(rating.oneStar, rating.twoStar, rating.threeStar, rating.fourStar, rating.fiveStar)
             .map { it.coerceIn(0, Listing.MAX_COUNT) }
-
-    private fun link(url: String): String = url.takeIf(DownloadUrls::isLink).orEmpty()
 
     private fun section(report: DataSafetyReport?, type: DataSafetyEntryType): DataSection? {
         val entry = report?.entries?.firstOrNull { it.type == type } ?: return null
@@ -122,8 +120,6 @@ object PlayMapper {
             .take(Listing.MAX_PRACTICES)
             .toList()
 
-    private val BREAK = Regex("<br ?/?>", RegexOption.IGNORE_CASE)
-
     fun file(file: AppFile): OfferedFile = OfferedFile(
         name = file.name,
         kind = when (file.type) {
@@ -143,6 +139,14 @@ object PlayMapper {
         throw e
     } catch (e: Exception) {
         throw failure(e)
+    } catch (e: StackOverflowError) {
+        throw StoreException(ErrorCode.UPSTREAM, e)
+    }
+
+    inline fun <T> website(block: () -> T): T = try {
+        block()
+    } catch (e: PlayException) {
+        throw if (e is PlayException.RateLimited) e else StoreException(ErrorCode.UPSTREAM, e)
     }
 
     fun failure(e: Throwable): StoreException = when (e) {
