@@ -15,6 +15,11 @@ class StoreService : Service() {
 
     override fun onBind(intent: Intent): IBinder = binder
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        stopSelf(startId)
+        return START_NOT_STICKY
+    }
+
     override fun onDestroy() {
         StoreGraph.get(this).close()
         super.onDestroy()

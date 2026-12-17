@@ -25,6 +25,8 @@ flowchart LR
 
 The uid is the whole identity. The certificate is not consulted: the system app is signed with the public AOSP platform test key, so anybody can make an app with the same certificate. For the same reason no signature permission is used. Root (0), the system server (1000) and the shell (2000) are refused too; they have no business here, though root could of course read the app's files.
 
+Whoever holds the permission can also start the service; it stops itself at once, so that a start cannot keep it alive after the system app has unbound.
+
 ## Requests to Google
 
 gplayapi gets no HTTP client of its own choosing. It is given `GuardEngine`, which lets through a fixed list of method and address pairs and nothing while no mode is selected, except the requests of the selection or sign-in the owner is making. Selecting `none` takes that exception away at once, also from a sign-in that is still running. The two requests that add an app to an account pass only while a download of an app is running that Play has just reported free, and the older of them only for exactly that app and version with the free offer type. A paid app goes straight to the delivery request, which Play answers only for an owner.
@@ -39,7 +41,7 @@ A broken transfer continues where it stopped only within the same attempt, and o
 
 ## Sign-in page
 
-`SignInActivity` is not exported and opens only with a one-time ticket created by `auth.select`, for at most 15 minutes. The page may go nowhere but `accounts.google.com`; scripts, fonts and images come from a short list of Google hosts. There is no bridge to the app and the app runs no script in the page. It waits for the `oauth_token` cookie that Google's page sets at the end, exchanges it for a token of the store's own, and deletes cookies and storage before and after. Google's page itself needs JavaScript.
+`SignInActivity` is not exported and opens only with a one-time ticket created by `auth.select`, for at most 15 minutes. The page may go nowhere but `accounts.google.com`; scripts, fonts and images come from a short list of Google hosts. There is no bridge to the app and the app runs no script in the page. It waits for the `oauth_token` cookie that Google's page sets at the end, exchanges it for a token of the store's own, and deletes cookies and storage before and after. When the page closes, cookies are refused first, because answers that are still on their way would set new ones. Android may keep the empty renderer process of the WebView cached for a while. Google's page itself needs JavaScript.
 
 ## Storage
 

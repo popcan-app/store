@@ -22,6 +22,7 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.window.OnBackInvokedDispatcher
 import app.popcan.store.StoreGraph
 import java.io.ByteArrayInputStream
 
@@ -40,6 +41,7 @@ class SignInActivity : Activity() {
             return
         }
         main.postDelayed(expire, flow.remaining())
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::back)
         val frame = FrameLayout(this)
         frame.setOnApplyWindowInsetsListener { view, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
@@ -57,6 +59,7 @@ class SignInActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(false)
         val view = WebView(this)
         web = view
+        shown = ticket
         view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -79,9 +82,7 @@ class SignInActivity : Activity() {
         return view
     }
 
-    @Deprecated("Deprecated in Java")
-    @SuppressLint("GestureBackNavigation")
-    override fun onBackPressed() {
+    private fun back() {
         val view = web
         if (view != null && view.canGoBack()) view.goBack() else finish()
     }
@@ -101,7 +102,11 @@ class SignInActivity : Activity() {
                 destroy()
             }
             web = null
-            forget {}
+            if (shown == mine) {
+                shown = null
+                CookieManager.getInstance().setAcceptCookie(false)
+                forget {}
+            }
         }
         super.onDestroy()
     }
@@ -167,6 +172,7 @@ class SignInActivity : Activity() {
 
     companion object {
         const val EXTRA_TICKET = "ticket"
+        private var shown: String? = null
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     }
 }

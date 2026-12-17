@@ -1,17 +1,28 @@
 package app.popcan.store
 
+import android.app.Activity
+import android.app.Service
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import android.os.IBinder
+import android.os.Looper
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import android.app.PendingIntent
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebView
+import android.window.OnBackInvokedCallback
 import app.popcan.store.auth.SignInActivity
+import app.popcan.store.auth.SignInState
 import app.popcan.store.protocol.Protocol
 import java.io.File
 import java.io.FileInputStream
@@ -188,10 +199,95 @@ class StoreBinderTest {
     }
 
     @Test
+    fun startingTheServiceDoesNotKeepItAlive() {
+        val service = Robolectric.buildService(StoreService::class.java).create().get()
+        assertEquals(Service.START_NOT_STICKY, service.onStartCommand(Intent(), 0, 7))
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        assertEquals(7, shadowOf(service).stopSelfId)
+    }
+
+    @Test
     fun theSignInScreenNeedsATicket() {
         val intent = android.content.Intent().setComponent(ComponentName(context, SignInActivity::class.java)).putExtra(SignInActivity.EXTRA_TICKET, "guess")
         val activity = Robolectric.buildActivity(SignInActivity::class.java, intent).create().get()
         assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun backReturnsToThePreviousPageBeforeItClosesTheSignIn() {
+        useAndroidsNewBack()
+        val flow = StoreGraph.get(context).signIn
+        val intent = Intent(context, SignInActivity::class.java).putExtra(SignInActivity.EXTRA_TICKET, flow.begin())
+        val activity = Robolectric.buildActivity(SignInActivity::class.java, intent).setup().get()
+        shadowOf(Looper.getMainLooper()).idle()
+        val page = shadowOf(pageOf(activity.window.decorView))
+        page.pushEntryToHistory("https://accounts.google.com/v3/signin/identifier")
+        page.pushEntryToHistory("https://accounts.google.com/v3/signin/challenge/pwd")
+
+        back(activity)
+        assertEquals(1, page.goBackInvocations)
+        assertEquals(SignInState.OPEN, flow.state)
+
+        while (pageOf(activity.window.decorView).canGoBack()) back(activity)
+        assertFalse(activity.isFinishing)
+        back(activity)
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun aClosedSignInTakesNoMoreCookies() {
+        val cookies = CookieManager.getInstance()
+        val flow = StoreGraph.get(context).signIn
+        val intent = Intent(context, SignInActivity::class.java).putExtra(SignInActivity.EXTRA_TICKET, flow.begin())
+        val controller = Robolectric.buildActivity(SignInActivity::class.java, intent).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(cookies.acceptCookie())
+        cookies.setCookie("https://accounts.google.com/", "a=b")
+        controller.destroy()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(cookies.hasCookies())
+        assertFalse(cookies.acceptCookie())
+    }
+
+    @Test
+    fun anOldSignInDoesNotDisturbTheNewOne() {
+        val cookies = CookieManager.getInstance()
+        val flow = StoreGraph.get(context).signIn
+        fun open() = Robolectric.buildActivity(
+            SignInActivity::class.java,
+            Intent(context, SignInActivity::class.java).putExtra(SignInActivity.EXTRA_TICKET, flow.begin()),
+        ).setup().also { shadowOf(Looper.getMainLooper()).idle() }
+        val old = open()
+        val new = open()
+        cookies.setCookie("https://accounts.google.com/", "a=b")
+        old.destroy()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(cookies.acceptCookie())
+        assertTrue(cookies.hasCookies())
+        assertEquals(SignInState.OPEN, flow.state)
+        new.destroy()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(cookies.hasCookies())
+    }
+
+    private fun useAndroidsNewBack() {
+        val info = shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName)
+        val enabled = ActivityInfo::class.java.getField("PRIVATE_FLAG_ENABLE_ON_BACK_INVOKED_CALLBACK").getInt(null)
+        for (activity in checkNotNull(info.activities)) ActivityInfo::class.java.getField("privateFlags").setInt(activity, enabled)
+    }
+
+    private fun pageOf(view: View): WebView {
+        val views = generateSequence(listOf(view)) { level ->
+            level.filterIsInstance<ViewGroup>().flatMap { group -> List(group.childCount, group::getChildAt) }.ifEmpty { null }
+        }
+        return views.flatten().filterIsInstance<WebView>().single()
+    }
+
+    private fun back(activity: Activity) {
+        val root = View::class.java.getMethod("getViewRootImpl").invoke(activity.window.decorView)
+        val dispatcher = root.javaClass.getMethod("getOnBackInvokedDispatcher").invoke(root)
+        (dispatcher.javaClass.getMethod("getTopCallback").invoke(dispatcher) as OnBackInvokedCallback).onBackInvoked()
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     private companion object {
