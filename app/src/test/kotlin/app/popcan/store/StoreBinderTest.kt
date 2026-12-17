@@ -114,6 +114,13 @@ class StoreBinderTest {
     }
 
     @Test
+    fun aCopyInAnotherUserServesNobody() {
+        install(CallerGate.SYSTEM_APP, 1_000_000 + SYSTEM_APP_UID, ApplicationInfo.FLAG_SYSTEM)
+        assertThrows(SecurityException::class.java) { transact(1_000_000 + SYSTEM_APP_UID) }
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
     fun theCheckRunsOnEveryCallNotOncePerBinding() {
         assertNotNull(transact(SYSTEM_APP_UID))
         assertThrows(SecurityException::class.java) { transact(10102) }

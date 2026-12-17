@@ -35,7 +35,10 @@ class AuthTest {
             values[name] = value
         }
 
-        override fun clear() = values.clear()
+        override fun clear() {
+            if (broken) throw IOException("busy")
+            values.clear()
+        }
     }
 
     private class FakeAccounts : DeviceAccounts<String> {
@@ -52,6 +55,7 @@ class AuthTest {
     }
 
     private class FakeMaker : SessionMaker {
+        var refused: String? = null
         var anonymous = 0
         var accounts = 0
         var current = true
@@ -64,6 +68,7 @@ class AuthTest {
             accounts++
             pause?.await()
             failure?.let { throw it }
+            if (token == refused) throw PlayException.Unauthorized(401, "owner@example.com")
             return PlayFixtures.account(email, token)
         }
 
@@ -169,6 +174,30 @@ class AuthTest {
     }
 
     @Test
+    fun failedMicrogSelectionSaysWhyAndNothingElse() {
+        val auth = auth()
+        maker.failure = IOException("owner@example.com")
+        assertEquals(ErrorCode.NETWORK, code { auth.select(Mode.MICROG, null, false) })
+        maker.failure = PlayException.ServerError(503, "owner@example.com")
+        assertEquals(ErrorCode.UPSTREAM, code { auth.select(Mode.MICROG, null, false) })
+        assertEquals("none", auth.mode())
+        assertFalse(auth.mayUseNetwork())
+    }
+
+    @Test
+    fun staleMicrogTokenIsReplacedDuringTheSelection() = runBlocking {
+        val auth = auth()
+        maker.refused = "token-1"
+        assertEquals(Selection.Selected, auth.select(Mode.MICROG, null, false))
+        assertEquals(listOf(null, "token-1"), accounts.rejected)
+        assertEquals("token-2", (auth.session() as AuthenticatedSession).authToken)
+        auth.select(Mode.NONE, null, false)
+        accounts.answer = { TokenAnswer.Granted("token-1") }
+        assertEquals(ErrorCode.SIGN_IN_REQUIRED, code { auth.select(Mode.MICROG, null, false) })
+        assertEquals("none", auth.mode())
+    }
+
+    @Test
     fun manualSignInKeepsTheTokenToItself() = runBlocking {
         val auth = auth()
         signIn(auth)
@@ -204,11 +233,27 @@ class AuthTest {
         val running = async(start = CoroutineStart.UNDISPATCHED) { auth.completeSignIn(ticket) { Credentials("owner@example.com", "aas-secret") } }
         assertTrue(auth.mayUseNetwork())
         auth.select(Mode.NONE, null, false)
+        assertFalse(auth.mayUseNetwork())
         gate.complete(Unit)
         running.await()
         assertEquals("none", auth.mode())
         assertTrue(vault.values.isEmpty())
         assertFalse(auth.mayUseNetwork())
+    }
+
+    @Test
+    fun cancelledSignInNeverSendsTheToken() = runBlocking {
+        val auth = auth()
+        var exchanged = 0
+        val ticket = (auth.select(Mode.MANUAL, null, false) as Selection.SignIn).ticket
+        flow.take(ticket)
+        auth.select(Mode.NONE, null, false)
+        auth.completeSignIn(ticket) { exchanged++; Credentials("owner@example.com", "aas-secret") }
+        assertEquals(0, exchanged)
+        val second = (auth.select(Mode.MANUAL, null, false) as Selection.SignIn).ticket
+        flow.take(second)
+        auth.completeSignIn(second) { flow.cancel(); Credentials("owner@example.com", "aas-secret") }
+        assertEquals(0, maker.accounts)
     }
 
     @Test
@@ -238,6 +283,16 @@ class AuthTest {
             vault.values["auth"] = damaged.encodeToByteArray()
             assertEquals(damaged, "none", auth().mode())
         }
+    }
+
+    @Test
+    fun switchingOffStopsEverythingEvenWhenTheFileStays() = runBlocking {
+        val auth = auth()
+        auth.select(Mode.ANONYMOUS, null, false)
+        vault.broken = true
+        assertEquals(ErrorCode.STORAGE, code { auth.select(Mode.NONE, null, false) })
+        assertFalse(auth.mayUseNetwork())
+        assertEquals(2, switches)
     }
 
     @Test

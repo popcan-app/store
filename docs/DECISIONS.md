@@ -38,4 +38,4 @@ R8 removes unused code but renames nothing. The app is free software, and stack 
 
 ## 10. A signing key of its own (2026-12-17)
 
-Like `services` and `browser`, this repository has its own key, and `scripts/package.sh` refuses to release an APK with any other signer. The job that holds the key does not run Gradle: it only signs the APK that the build job made.
+Like `services` and `browser`, this repository has its own key, and `scripts/package.sh` refuses to release an APK with any other signer. The job that holds the key does not run Gradle: it only signs the APK that the build job made. Both jobs take mise by version and SHA-256, and `mise.lock` fixes the JDK the same way, because `apksigner` runs on it next to the key.

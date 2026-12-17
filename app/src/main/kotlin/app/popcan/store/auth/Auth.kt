@@ -11,7 +11,6 @@ import com.aurora.gplayapi.PlayException
 import com.aurora.gplayapi.session.AnonymousSession
 import com.aurora.gplayapi.session.AuthenticatedSession
 import com.aurora.gplayapi.session.PlaySession
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -64,11 +63,11 @@ class Auth<C>(
 
     private val lock = Any()
     private val minting = Mutex()
-    private val asked = AtomicInteger()
+    private val asking = ArrayList<Int>()
     private var loaded: State? = null
     private var epoch = 0
 
-    fun mayUseNetwork(): Boolean = asked.get() > 0 || state().mode != Mode.NONE
+    fun mayUseNetwork(): Boolean = synchronized(lock) { state().mode != Mode.NONE || epoch in asking }
 
     fun status(): JsonObject {
         val state = state()
@@ -112,7 +111,18 @@ class Auth<C>(
                 return when (val answer = accounts.token(email, null)) {
                     is TokenAnswer.Consent -> Selection.Consent(answer.screen)
                     is TokenAnswer.Granted -> {
-                        val session = asked { maker.account(email, answer.token) }
+                        val session = PlayMapper.mapped {
+                            asked(started) {
+                                try {
+                                    maker.account(email, answer.token)
+                                } catch (_: PlayException.Unauthorized) {
+                                    when (val renewed = accounts.token(email, answer.token)) {
+                                        is TokenAnswer.Consent -> return Selection.Consent(renewed.screen)
+                                        is TokenAnswer.Granted -> maker.account(email, renewed.token)
+                                    }
+                                }
+                            }
+                        }
                         flow.cancel()
                         commit(started, State(mode, email, session))
                         Selection.Selected
@@ -130,8 +140,10 @@ class Auth<C>(
     suspend fun completeSignIn(ticket: String, exchange: suspend () -> Credentials) {
         val started = currentEpoch()
         val failure = try {
-            asked {
+            asked(started) {
+                if (!flow.isExchanging(ticket)) return
                 val credentials = exchange()
+                if (!flow.isExchanging(ticket)) return
                 val session = maker.signedIn(credentials)
                 if (!flow.isExchanging(ticket)) return
                 commit(started, State(Mode.MANUAL, credentials.email, session))
@@ -204,12 +216,12 @@ class Auth<C>(
         return Credentials(name(), token)
     }
 
-    private inline fun <T> asked(block: () -> T): T {
-        asked.incrementAndGet()
+    private inline fun <T> asked(started: Int, block: () -> T): T {
+        synchronized(lock) { asking.add(started) }
         try {
             return block()
         } finally {
-            asked.decrementAndGet()
+            synchronized(lock) { asking.remove(element = started) }
         }
     }
 
@@ -218,21 +230,24 @@ class Auth<C>(
     private fun state(): State = synchronized(lock) { loaded ?: load().also { loaded = it } }
 
     private fun commit(started: Int?, next: State) {
-        val switched = synchronized(lock) {
-            val before = state()
-            if (started != null && started != epoch) throw StoreException(ErrorCode.CANCELLED)
-            val switched = started == null || before.mode != next.mode || before.email != next.email
-            if (next.mode == Mode.NONE) loaded = next
-            if (switched) epoch++
-            try {
-                if (next.mode == Mode.NONE) vault.clear() else vault.write(ENTRY, encode(next))
-            } catch (e: Exception) {
-                throw StoreException(ErrorCode.STORAGE, e)
+        var switched = false
+        try {
+            synchronized(lock) {
+                val before = state()
+                if (started != null && started != epoch) throw StoreException(ErrorCode.CANCELLED)
+                switched = started == null || before.mode != next.mode || before.email != next.email
+                if (next.mode == Mode.NONE) loaded = next
+                if (switched) epoch++
+                try {
+                    if (next.mode == Mode.NONE) vault.clear() else vault.write(ENTRY, encode(next))
+                } catch (e: Exception) {
+                    throw StoreException(ErrorCode.STORAGE, e)
+                }
+                loaded = next
             }
-            loaded = next
-            switched
+        } finally {
+            if (switched) onSwitch()
         }
-        if (switched) onSwitch()
     }
 
     private fun load(): State = vault.read(ENTRY)?.let(::decode) ?: State(Mode.NONE, null, null)

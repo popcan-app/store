@@ -125,7 +125,7 @@ Result: `{"action":null,"status":{...}}` with the same `status` as `auth.status`
 
 Send the `PendingIntent` from the client with a launch display and with `ActivityOptions.setPendingIntentBackgroundActivityStartMode` allowing the start.
 
-`none` signs the store out: it deletes tokens, stops requests and cancels unfinished downloads. So does changing to another mode or account, which keeps only what the new one needs. `anonymous` contacts nobody yet; the first lookup does. `microg` contacts Google at once to check the token.
+`none` signs the store out: it deletes tokens, stops requests and cancels unfinished downloads. So does changing to another mode or account, which keeps only what the new one needs. If `none` answers with the error `storage`, the requests have stopped but the file with the tokens is still there: ask again. `anonymous` contacts nobody yet; the first lookup does. `microg` contacts Google at once to check the token.
 
 ### search
 

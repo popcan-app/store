@@ -49,7 +49,7 @@ class Dispatcher<C : Any>(
             Reply(ResponseEncoder.error(request.id, e.code))
         } catch (_: TimeoutCancellationException) {
             Reply(ResponseEncoder.error(request.id, ErrorCode.TIMEOUT))
-        } catch (_: RuntimeException) {
+        } catch (_: Exception) {
             Reply(ResponseEncoder.error(request.id, ErrorCode.INTERNAL))
         }
     }

@@ -11,10 +11,11 @@ class CallerGate(private val systemApp: () -> SystemApp?) {
 
     fun admits(uid: Int): Boolean {
         val app = systemApp() ?: return false
-        return app.isSystem && !app.isUpdated && uid == app.uid
+        return app.isSystem && !app.isUpdated && uid == app.uid && uid < FIRST_UID_OF_OTHER_USERS
     }
 
     companion object {
+        private const val FIRST_UID_OF_OTHER_USERS = 100_000
         const val SYSTEM_APP = "app.popcan.device"
 
         private fun find(manager: PackageManager): SystemApp? = try {

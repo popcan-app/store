@@ -10,6 +10,7 @@ import com.aurora.gplayapi.model.AppFile
 import com.aurora.gplayapi.model.Restriction
 import java.io.IOException
 import java.util.Base64
+import kotlinx.coroutines.CancellationException
 
 object PlayMapper {
     fun app(app: App): StoreApp? {
@@ -60,6 +61,14 @@ object PlayMapper {
         sha256 = file.sha256,
         sha1 = file.sha1,
     )
+
+    inline fun <T> mapped(block: () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        throw failure(e)
+    }
 
     fun failure(e: Throwable): StoreException = when (e) {
         is StoreException -> e

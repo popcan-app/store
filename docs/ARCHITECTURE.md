@@ -21,13 +21,13 @@ flowchart LR
 `StoreService` is exported, because another app binds to it. Two things stand in front of it:
 
 1. The service demands `android.permission.INSTALL_PACKAGES`, so Android refuses the bind of an ordinary app.
-2. `StoreBinder.onTransact` asks `CallerGate` before it looks at a transaction, the interface and dump queries included. The gate looks up `app.popcan.device` each time and lets in only its uid, only in user 0, and only while the package is part of the system image and not replaced by an update.
+2. `StoreBinder.onTransact` asks `CallerGate` before it looks at a transaction, the interface and dump queries included. The gate looks up `app.popcan.device` each time and lets in only its uid, only in user 0 (a copy of the store in another user serves nobody), and only while the package is part of the system image and not replaced by an update.
 
 The uid is the whole identity. The certificate is not consulted: the system app is signed with the public AOSP platform test key, so anybody can make an app with the same certificate. For the same reason no signature permission is used. Root (0), the system server (1000) and the shell (2000) are refused too; they have no business here, though root could of course read the app's files.
 
 ## Requests to Google
 
-gplayapi gets no HTTP client of its own choosing. It is given `GuardEngine`, which lets through a fixed list of method and address pairs and nothing while no mode is selected. The two requests that add an app to an account pass only while a download of an app is running that Play has just reported free, and the older of them only for exactly that app and version with the free offer type. A paid app goes straight to the delivery request, which Play answers only for an owner.
+gplayapi gets no HTTP client of its own choosing. It is given `GuardEngine`, which lets through a fixed list of method and address pairs and nothing while no mode is selected, except the requests of the selection or sign-in the owner is making. Selecting `none` takes that exception away at once, also from a sign-in that is still running. The two requests that add an app to an account pass only while a download of an app is running that Play has just reported free, and the older of them only for exactly that app and version with the free offer type. A paid app goes straight to the delivery request, which Play answers only for an owner.
 
 Cookies and redirects are off, answers over 16 MiB are cut, TLS uses the system's trust store. Download addresses must be `https` on Google's download domains, and are checked again on every redirect.
 

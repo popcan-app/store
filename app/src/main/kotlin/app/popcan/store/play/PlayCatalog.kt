@@ -11,7 +11,6 @@ import com.aurora.gplayapi.session.PlaySession
 import com.aurora.gplayapi.session.PlaySessions
 import com.aurora.gplayapi.web.WebPlayClient
 import java.util.Locale
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -28,7 +27,7 @@ class PlayCatalog(
     private val web = WebPlayClient(engine, locale)
     private val deliveries = Mutex()
 
-    override suspend fun search(query: String, page: String?): SearchPage = mapped {
+    override suspend fun search(query: String, page: String?): SearchPage = PlayMapper.mapped {
         sessions.session()
         val bundle = if (page == null) web.search.results(query) else web.search.next(query, BundleCursor("", page))
         val found = bundle.clusters.asSequence()
@@ -46,10 +45,10 @@ class PlayCatalog(
         SearchPage(apps, bundle.next?.nextPageUrl?.takeIf { it != page && Names.isPageToken(it) })
     }
 
-    override suspend fun details(packages: List<String>): List<StoreApp> = mapped { load(packages) }
+    override suspend fun details(packages: List<String>): List<StoreApp> = PlayMapper.mapped { load(packages) }
 
     override suspend fun delivery(packageName: String, versionCode: Long, installedCertSha1: String?): DeliveryPlan =
-        mapped {
+        PlayMapper.mapped {
             deliveries.withLock {
                 val app = load(listOf(packageName)).firstOrNull() ?: throw StoreException(ErrorCode.NOT_FOUND)
                 if (app.offerType != 1) throw StoreException(ErrorCode.NOT_SUPPORTED)
@@ -95,13 +94,5 @@ class PlayCatalog(
             val renewed = sessions.session()
             block(PlayClient(engine, { renewed }))
         }
-    }
-
-    private suspend fun <T> mapped(block: suspend () -> T): T = try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        throw PlayMapper.failure(e)
     }
 }

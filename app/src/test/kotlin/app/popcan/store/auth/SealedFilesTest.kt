@@ -2,6 +2,7 @@ package app.popcan.store.auth
 
 import app.popcan.store.Fuzz
 import java.io.File
+import java.security.ProviderException
 import javax.crypto.KeyGenerator
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
@@ -35,6 +36,7 @@ class SealedFilesTest {
         File(dir, "auth").copyTo(File(dir, "other"))
         assertNull(files.read("other"))
         assertNull(SealedFiles(dir) { newKey() }.read("auth"))
+        assertNull(SealedFiles(dir) { throw ProviderException("no keystore") }.read("auth"))
         files.clear()
         assertTrue(dir.listFiles().isNullOrEmpty())
     }

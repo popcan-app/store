@@ -14,6 +14,7 @@ import app.popcan.store.play.StoreApp
 import app.popcan.store.protocol.ErrorCode
 import app.popcan.store.protocol.Protocol
 import app.popcan.store.protocol.StoreException
+import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -130,6 +131,8 @@ class DispatcherTest {
         val reply = send("details", """{"packages":["com.example.one"]}""")
         assertEquals("internal", reply.error())
         assertFalse("secret" in reply.body.decodeToString())
+        lookup = { throw IOException("secret detail") }
+        assertEquals("internal", send("details", """{"packages":["com.example.one"]}""").error())
         assertEquals("unknown_method", send("shell").error())
     }
 }

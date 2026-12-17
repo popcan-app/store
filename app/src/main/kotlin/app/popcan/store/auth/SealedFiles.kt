@@ -4,6 +4,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -29,6 +30,8 @@ class SealedFiles(private val dir: File, private val key: () -> SecretKey) : Vau
             cipher.updateAAD(associated(name))
             cipher.doFinal(sealed, 1 + IV_BYTES, sealed.size - 1 - IV_BYTES)
         } catch (_: GeneralSecurityException) {
+            null
+        } catch (_: ProviderException) {
             null
         } catch (_: IOException) {
             null

@@ -27,6 +27,8 @@ Run through `mise exec --`.
 
 After a dependency changes: update `NOTICE`, then `./gradlew -g "$(mktemp -d)" --write-verification-metadata sha256 :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease :app:librarySources` and compare the new hashes with what the publisher states. The empty Gradle home matters: a warm cache hides files that a clean machine loads. Gradle records only this machine's `aapt2`; keep the entries for both `linux` and `osx`.
 
+After the JDK in `mise.toml` changes: `mise lock --platform linux-x64,macos-arm64`, then compare the hashes with the `.sha256.txt` files of the Temurin release.
+
 ## Rules for this repository
 
 - Untrusted input (`SEC-2`) is parsed only in `protocol/` (requests), `play/PlayMapper`, `play/DeliveryPlan`, `play/DownloadUrls` and gplayapi behind them (answers from Google), `auth/SignInPolicy` and `auth/TokenExchange` (sign-in page). Each has caps and a fuzz test.
