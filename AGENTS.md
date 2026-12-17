@@ -4,7 +4,7 @@ Read [docs/RULES.md](docs/RULES.md) first: the rules of every popcan-app reposit
 
 `popcan-app/store` builds `app.popcan.store`, an Android app without a launcher screen that searches Google Play, reads app details and downloads apps for the system app of `popcan-app/device`. GPL-3.0-only, because it links gplayapi.
 
-Status: the app, its protocol, tests and release workflow exist. The anonymous mode was tried against Google from a JVM. The microG and manual modes, the app on a real Android system and the release workflow have never run. No release exists and `device` does not use it yet.
+Status: the app, its protocol, tests and release workflow exist. On 2026-12-17 the minified app ran on the real device image: the caller gate, the anonymous mode, downloads, storage, the sign-in page and the microg mode without an account ([docs/SMOKE.md](docs/SMOKE.md)). Nothing that needs a Google account has ever run, nor has the release workflow. No release exists and `device` does not use it yet.
 
 ## Layout
 
@@ -14,6 +14,7 @@ Status: the app, its protocol, tests and release workflow exist. The anonymous m
 - `auth/`: modes, sign-in page, microG accounts, encrypted storage
 - `download/`: staging, transfer, hashes, progress
 - `scripts/`: SDK pins, packaging, APK and licence checks; `check-cla.sh` and `siblings-refs.sh` are synced from formula
+- `smoke/`: the test caller, the strangers and the checks of the smoke test; nothing of it enters the APK
 
 ## Commands
 
@@ -23,6 +24,7 @@ Run through `mise exec --`.
 - `make check-fast`: unit tests only
 - `make fuzz ITERATIONS=1000000 SEED=1`: the property tests for longer; the seed is in every failure message
 - `make network`: asks Google for real, anonymously; never part of the gate. Do not run it in a loop
+- `IT_HOST=lima:popcan scripts/smoke.sh`: the minified app on the real device image, before a release ([docs/SMOKE.md](docs/SMOKE.md)); not in CI
 - `make source`: the source archive of a release
 
 After a dependency changes: update `NOTICE`, then `./gradlew -g "$(mktemp -d)" --write-verification-metadata sha256 :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease :app:librarySources` and compare the new hashes with what the publisher states. The empty Gradle home matters: a warm cache hides files that a clean machine loads. Gradle records only this machine's `aapt2`; keep the entries for both `linux` and `osx`.

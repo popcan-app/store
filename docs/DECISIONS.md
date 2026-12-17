@@ -39,3 +39,7 @@ R8 removes unused code but renames nothing. The app is free software, and stack 
 ## 10. A signing key of its own (2026-12-17)
 
 Like `services` and `browser`, this repository has its own key, and `scripts/package.sh` refuses to release an APK with any other signer. The job that holds the key does not run Gradle: it only signs the APK that the build job made. Both jobs take mise by version and SHA-256, and `mise.lock` fixes the JDK the same way, because `apksigner` runs on it next to the key.
+
+## 11. The smoke test on Android is run by hand, with a hook in the system app (2026-12-17)
+
+The store serves only `app.popcan.device` from the system image, so a test has to be that app. `scripts/smoke.sh` builds it from the sources of `device` with one more class and puts it into a throwaway image; the store gets no test switch. The alternative, an empty test app under that package name, would leave the phone without its home screen and network helper. CI does not run it, because it needs binder and asks Google.

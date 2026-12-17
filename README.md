@@ -34,6 +34,6 @@ mise install
 mise exec -- make check
 ```
 
-`make check` builds the APK and signs it with a throwaway key only to test it. The unsigned APK comes out the same, byte for byte, on Linux and macOS. Releases are built and signed in GitHub Actions; each carries its source, checksums, a cosign signature and a build attestation. The release certificate has the SHA-256 digest `7e7446d330ca6fd985be628e1ab376bcfe76692e0c3896d0bc5d9d273463092d`.
+`make check` builds the APK and signs it with a throwaway key only to test it. The unsigned APK comes out the same, byte for byte, on Linux and macOS. [docs/SMOKE.md](docs/SMOKE.md) says how to try it on Android. Releases are built and signed in GitHub Actions; each carries its source, checksums, a cosign signature and a build attestation. The release certificate has the SHA-256 digest `7e7446d330ca6fd985be628e1ab376bcfe76692e0c3896d0bc5d9d273463092d`.
 
 The protocol for the system app is in [docs/PROTOCOL.md](docs/PROTOCOL.md).

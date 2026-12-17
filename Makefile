@@ -15,8 +15,8 @@ sdk:
 
 lint: sdk
 	@python3 -I -c 'import hashlib, sys; sys.exit(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() != sys.argv[2] and "the Gradle wrapper is not the pinned one")' gradle/wrapper/gradle-wrapper.jar $(WRAPPER_SHA256)
-	@for f in scripts/*.sh; do bash -n "$$f" || exit 1; done
-	@python3 -I -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' scripts/*.py
+	@for f in scripts/*.sh smoke/*.sh; do bash -n "$$f" || exit 1; done
+	@python3 -I -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' scripts/*.py smoke/*.py
 	$(GRADLE) :app:lintRelease
 
 test: sdk

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Signs the built APK with a throwaway key, checks it, and proves that package.sh refuses that key.
+#   scripts/try-package.sh [file to keep the throwaway-signed APK in]
 set -euo pipefail
 export LC_ALL=C
 
@@ -36,3 +37,4 @@ if ! grep -F "not the Popcan Store certificate" "$work/refusal" >/dev/null; then
 fi
 [[ ! -e $work/dist ]] || { echo "try-package: package.sh left files behind" >&2; exit 1; }
 echo "try-package: signed and checked with a throwaway key; the release path refuses it"
+[[ -z ${1:-} ]] || (umask 022 && install -m 0644 "$work/store.apk" "$1")

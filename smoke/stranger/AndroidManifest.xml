@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.popcan.stranger"
+    android:versionCode="1" android:versionName="1">
+    <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36" />
+    <uses-permission android:name="android.permission.INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.FAKE_PACKAGE_SIGNATURE" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <application android:label="@string/app_name" android:allowBackup="false">
+        <meta-data android:name="fake-signature" android:value="@FAKE@" />
+        <provider android:name="app.popcan.stranger.StrangerProvider" android:authorities="app.popcan.stranger" android:exported="true" />
+    </application>
+</manifest>
