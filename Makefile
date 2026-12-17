@@ -1,5 +1,5 @@
 FORMULA_DIR ?= ../formula
-GRADLE = ANDROID_HOME="$(CURDIR)/.sdk" ./gradlew --console=plain
+GRADLE = env -u ANDROID_SDK_ROOT ANDROID_HOME="$(CURDIR)/.sdk" ./gradlew --console=plain
 WRAPPER_SHA256 = 497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7
 ITERATIONS ?= 200000
 
