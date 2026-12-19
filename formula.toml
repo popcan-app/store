@@ -1,2 +1,12 @@
 [repo]
 name = "store"
+
+[[allow]]
+check = "A11Y-ALT"
+path = ".sdk"
+reason = "downloaded Android SDK documentation pages, not our UI; .sdk is gitignored and fetched by scripts/sdk.sh"
+
+[[allow]]
+check = "A11Y-ZOOM"
+path = ".sdk"
+reason = "downloaded Android SDK documentation pages, not our UI; .sdk is gitignored and fetched by scripts/sdk.sh"
